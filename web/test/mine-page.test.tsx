@@ -66,6 +66,7 @@ describe('我的', () => {
       ['偏好设置跟随系统', '/me/settings'],
       ['账号与连接', '/me/account'],
       ['外部阅读器OPDS', '/me/opds'],
+      ['AI 助手接入MCP', '/me/mcp'],
       ['关于', '/me/about'],
     ]);
     // Signing out asks first. Checking for an update reports on the row.
