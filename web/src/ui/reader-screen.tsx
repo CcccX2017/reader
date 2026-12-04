@@ -58,7 +58,7 @@ import { captureReadingFace, curlFold, PageCurl, whenFaceSettled, type CurlBook,
 import { ReaderChrome, type ChromeState, type ChromeTocEntry } from './reader-chrome.tsx';
 import { OFFLINE_FILE, PublicationCache, publicationScope } from '../store/publications.ts';
 import { ReadingTools, type SearchSection } from './reading-tools.tsx';
-import { decodeAnchor, encodeAnchor, searchableText, type TextAnchor } from './text-anchor.ts';
+import { decodeAnchor, encodeAnchor, searchableReading, type ReadingMap, type TextAnchor } from './text-anchor.ts';
 import { AnnotationPopover, type AnnotationTarget } from './annotation-popover.tsx';
 import { newId } from '../core/id.ts';
 import { htmlToText, isTextOnlyMarkup, textToChapterHtml } from '../formats/segments.ts';
@@ -285,7 +285,7 @@ export class ReaderScreen {
   /** Whether the server offers the AI 选区助手; unknown and old servers are "no". */
   private assistAvailable = false;
   /** The passage the AI sheet is open on. */
-  private assist: { anchor: TextAnchor; context: string } | null = null;
+  private assist: { anchor: TextAnchor; quote: string; context: string } | null = null;
   /** Whether the spoiler-free AI companion sheet is open. */
   private companionOpen = false;
   /** Cached spoiler-free glossary entries for inline underlines in the open chapter. */
@@ -422,7 +422,7 @@ export class ReaderScreen {
               {this.assist && (
                 <AiAssistSheet
                   key={encodeAnchor(this.assist.anchor)}
-                  quote={this.assist.anchor.quote}
+                  quote={this.assist.quote}
                   ask={(action, question) => this.askAi(action, question)}
                   keep={(comment) => this.keepAnswer(comment)}
                   onClose={() => {
@@ -500,6 +500,7 @@ export class ReaderScreen {
                   sync={this.options.sync}
                   manifest={this.manifest}
                   selection={this.toolsSelection}
+                  readingQuote={(anchor) => this.readingQuote(anchor)}
                   locator={this.view?.position()?.locator ?? ''}
                   chapterTitle={this.view?.position()?.chapterTitle ?? ''}
                   returnLocator={this.toolsReturn}
@@ -670,8 +671,10 @@ export class ReaderScreen {
   private openAssist(): void {
     const anchor = this.annotation?.anchor;
     if (!anchor) return;
+    // Ruby annotations (<rt>) stay out of what the model sees: 漢字<rt>かんじ</rt> is 漢字.
+    const quote = this.readingQuote(anchor);
     const context = this.view?.passageAround(anchor) || `${anchor.prefix}${anchor.quote}${anchor.suffix}`;
-    this.assist = { anchor, context };
+    this.assist = { anchor, quote, context };
     this.annotation = null;
     this.patch({});
   }
@@ -680,11 +683,11 @@ export class ReaderScreen {
     const book = this.book,
       assist = this.assist;
     if (!book || !assist) throw new Error('阅读器已关闭');
-    const { anchor, context } = assist;
+    const { quote, context } = assist;
     const result = await this.options.api.aiAssist(book.id, {
       action,
-      text: anchor.quote,
-      ...(context !== anchor.quote ? { context } : {}),
+      text: quote,
+      ...(context !== quote ? { context } : {}),
       ...(question ? { question } : {}),
       ...(this.chrome.chapterIndex > 0 ? { sectionIndex: this.chrome.chapterIndex - 1 } : {}),
     });
@@ -703,7 +706,7 @@ export class ReaderScreen {
         bookId: book.id,
         type: 'note',
         locator: encodeAnchor(assist.anchor),
-        text: assist.anchor.quote,
+        text: assist.quote,
         comment,
         color: '#ffd54f',
         ...(chapterTitle !== undefined ? { chapterTitle } : {}),
@@ -1272,7 +1275,8 @@ export class ReaderScreen {
         bookId: this.book.id,
         type,
         locator: encodeAnchor(anchor),
-        text: anchor.quote,
+        // The quote as read (no ruby annotations); the locator keeps full-text offsets.
+        text: this.readingQuote(anchor),
         comment,
         color,
         ...(chapterTitle !== undefined ? { chapterTitle } : {}),
@@ -1290,10 +1294,13 @@ export class ReaderScreen {
     this.paintNotes();
   }
 
-  private searchText(html: string, sectionId: string): string {
+  private readingQuote(anchor: TextAnchor): string {
+    return this.view?.readingQuote(anchor) || anchor.quote;
+  }
+  private searchText(html: string, sectionId: string): ReadingMap {
     const root = new DOMParser().parseFromString(html, 'text/html').body;
     applyCorrections(root, sectionId, this.overrides);
-    return searchableText(root.innerHTML);
+    return searchableReading(root.innerHTML);
   }
   private async *searchSections(signal: AbortSignal): AsyncGenerator<SearchSection> {
     const doc = this.doc,
