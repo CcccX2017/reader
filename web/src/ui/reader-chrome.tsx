@@ -122,6 +122,13 @@ export interface ChromeState {
   /** Which whole-book chapter is open, 1-based, and how many there are. */
   chapterIndex: number;
   chapterCount: number;
+  /**
+   * The first and last file of the chapter on screen, 1-based like `chapterIndex`,
+   * when the chapter spans several files (#750). The chapter buttons are bounded by
+   * these: 下一章 is unavailable only when the *chapter's* last file ends the book.
+   */
+  chapterStart?: number;
+  chapterEnd?: number;
   /** True while a window is being fetched, so the chapter buttons can say so. */
   navigating: boolean;
   canRefresh?: boolean;
@@ -522,7 +529,7 @@ export function ReaderChrome({ state, stage, handlers, tools }: ReaderChromeProp
           <button
             type="button"
             className="nav-chapter"
-            disabled={state.navigating || state.chapterIndex <= 1}
+            disabled={state.navigating || (state.chapterStart ?? state.chapterIndex) <= 1}
             onClick={() => handlers.onChapter(-1)}
           >
             {fixed ? '上一页' : '上一章'}
@@ -555,7 +562,7 @@ export function ReaderChrome({ state, stage, handlers, tools }: ReaderChromeProp
           <button
             type="button"
             className="nav-chapter"
-            disabled={state.navigating || state.chapterIndex >= state.chapterCount}
+            disabled={state.navigating || (state.chapterEnd ?? state.chapterIndex) >= state.chapterCount}
             onClick={() => handlers.onChapter(1)}
           >
             {fixed ? '下一页' : '下一章'}
