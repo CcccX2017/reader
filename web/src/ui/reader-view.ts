@@ -72,6 +72,12 @@ export interface ReaderViewOptions {
    * to its own DOM path whenever the host declines.
    */
   pageHost?: NativePageHost;
+  /**
+   * Crosses a window boundary when turning past the first or last section of
+   * the loaded window in a staged book. Returns whether the next/previous
+   * window was loaded and opened.
+   */
+  onStepWindow?(direction: 'next' | 'previous', toEnd: boolean): Promise<boolean>;
 }
 
 export interface Position {
@@ -703,7 +709,7 @@ export class ReaderView {
    * had just tapped a chapter in the 目录. Returns whether the reader is now
    * inside `spine`.
    */
-  async loadWindow(content: BookContent, spine: number): Promise<boolean> {
+  async loadWindow(content: BookContent, spine: number, offset = 0): Promise<boolean> {
     if (!this.staged) return false;
     const local = adoptWindow(this.doc, content, spine);
     if (local < 0) return false;
@@ -713,7 +719,7 @@ export class ReaderView {
     // points into the previous window's sections, and the footer keeps naming
     // the chapter the reader just left. That is precisely the "点击章节没有反应"
     // report, one layer down.
-    await this.open(local, 0);
+    await this.open(local, offset);
     return true;
   }
 
@@ -1805,7 +1811,12 @@ export class ReaderView {
 
   private async stepFixed(delta: number): Promise<boolean> {
     const next = this.sectionIndex + delta;
-    if (next < 0 || next >= this.doc.sections.length) return false;
+    if (next < 0 || next >= this.doc.sections.length) {
+      if (this.staged && this.options.onStepWindow) {
+        return this.options.onStepWindow(delta > 0 ? 'next' : 'previous', false);
+      }
+      return false;
+    }
     await this.open(next, 0);
     return true;
   }
@@ -1824,7 +1835,12 @@ export class ReaderView {
    */
   private async stepSection(delta: number, toEnd = false): Promise<boolean> {
     const next = this.sectionIndex + delta;
-    if (next < 0 || next >= this.doc.sections.length) return false;
+    if (next < 0 || next >= this.doc.sections.length) {
+      if (this.staged && this.options.onStepWindow) {
+        return this.options.onStepWindow(delta > 0 ? 'next' : 'previous', toEnd);
+      }
+      return false;
+    }
     await this.open(next, toEnd ? 1 : 0);
     return true;
   }

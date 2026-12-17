@@ -252,6 +252,48 @@ describe('ReaderView navigation', () => {
     expect(view.sectionIdAt(99)).toBeNull();
   });
 
+  it('crosses window boundaries when turning pages past the first or last section of a staged window', async () => {
+    const doc = stagedBook(40, 120, 0);
+    const stepCalls: Array<{ direction: 'next' | 'previous'; toEnd: boolean }> = [];
+    const view: ReaderView = new ReaderView({
+      container,
+      doc,
+      onStepWindow: async (direction, toEnd): Promise<boolean> => {
+        stepCalls.push({ direction, toEnd });
+        if (direction === 'next') {
+          const target = view.windowOffset + view.sectionCount;
+          if (target >= 120) return false;
+          return view.loadWindow(windowOf(target, 120), target, toEnd ? 1 : 0);
+        }
+        const target = view.windowOffset - 1;
+        if (target < 0) return false;
+        return view.loadWindow(windowOf(Math.floor(target / 40) * 40, 120), target, toEnd ? 1 : 0);
+      },
+    });
+
+    await view.open(39, 0);
+    expect(view.currentChapterPosition).toBe(39);
+
+    expect(await view.next()).toBe(true);
+    expect(stepCalls).toEqual([{ direction: 'next', toEnd: false }]);
+    expect(view.windowOffset).toBe(40);
+    expect(view.currentSectionIndex()).toBe(0);
+    expect(view.currentChapterPosition).toBe(40);
+
+    expect(await view.previous()).toBe(true);
+    expect(stepCalls).toEqual([
+      { direction: 'next', toEnd: false },
+      { direction: 'previous', toEnd: true },
+    ]);
+    expect(view.windowOffset).toBe(0);
+    expect(view.currentSectionIndex()).toBe(39);
+    expect(view.currentChapterPosition).toBe(39);
+
+    // At the very end of the book, onStepWindow returns false.
+    await view.loadWindow(windowOf(80, 120), 119);
+    expect(await view.next()).toBe(false);
+  });
+
   it('counts the pages of a chapter from the scroll container', () => {
     // jsdom has no layout, so every extent is zero and the honest answer is "one
     // page" rather than a division by zero. What is asserted is that the two

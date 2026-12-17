@@ -1980,6 +1980,8 @@ export class ReaderScreen {
         return true;
       },
       onNoteLink: (link) => epoch === this.viewEpoch && this.previewNote(link.ref, link.fragment),
+      onStepWindow: (direction, toEnd) =>
+        epoch === this.viewEpoch ? this.stepWindow(direction, toEnd) : Promise.resolve(false),
       onChapterChange: (index, section) => {
         if (epoch !== this.viewEpoch) return;
         this.annotation = null;
@@ -3250,6 +3252,7 @@ export class ReaderScreen {
       const landed = await view.loadWindow(content, spine);
       if (!landed) this.flashStatus('这一章暂时无法跳转', 2600);
       else {
+        this.content = content;
         if (fragment) view.revealFragment(fragment);
         this.patch({ tocOpen: false });
         this.hideStatus();
@@ -3435,6 +3438,27 @@ export class ReaderScreen {
       this.navigating = false;
       this.patch({ navigating: false });
     }
+  }
+
+  /**
+   * Loads the adjacent window when turning pages past the start or end of the
+   * currently loaded window in a staged book.
+   */
+  private async stepWindow(direction: 'next' | 'previous', toEnd: boolean): Promise<boolean> {
+    const view = this.view;
+    const book = this.book;
+    if (!view || !book || !this.content || this.navigating || this.chrome.refreshing || this.chrome.switching) {
+      return false;
+    }
+    const target = direction === 'next' ? view.windowOffset + view.sectionCount : view.windowOffset - 1;
+    if (target < 0 || target >= this.chapterCount) return false;
+    const token = this.loadingToken;
+    const group = windowIndexOf(this.content, target);
+    const content = await this.readWindow(book.id, group);
+    if (this.disposed || token !== this.loadingToken || this.view !== view) return false;
+    const landed = await view.loadWindow(content, target, toEnd ? 1 : 0);
+    if (landed) this.content = content;
+    return landed;
   }
 
   /** The lock follows the open book, not the rest of the app. */
