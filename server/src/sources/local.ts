@@ -48,11 +48,13 @@ export function createLocalProvider(db: Db, shelf: () => ShelfService, dataDir: 
       ref,
     );
     if (!row) throw notFound('local book not found', 'ENTRY_NOT_FOUND');
-    const onShelf = db.get<{ n: number }>(
-      'SELECT 1 AS n FROM user_books WHERE user_id = ? AND book_id = ? AND hidden = 0',
-      ctx.userId,
-      ref,
-    );
+    const onShelf = ctx.userId
+      ? db.get<{ n: number }>(
+          'SELECT 1 AS n FROM user_books WHERE user_id = ? AND book_id = ? AND hidden = 0',
+          ctx.userId,
+          ref,
+        )
+      : undefined;
     return entry({ ...shelf().bookById(ref), shelfState: onShelf ? 'on' : 'off' });
   };
   function page(cursor?: string): number {

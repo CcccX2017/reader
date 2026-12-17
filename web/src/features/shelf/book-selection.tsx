@@ -99,6 +99,8 @@ export function useBookCommands(finish: () => void) {
     await queryClient.invalidateQueries({ queryKey: ['library-browse'] });
     await queryClient.invalidateQueries({ queryKey: ['home'] });
     await queryClient.invalidateQueries({ queryKey: ['search'] });
+    await queryClient.invalidateQueries({ queryKey: ['source-acquired'] });
+    await queryClient.invalidateQueries({ queryKey: ['source-detail'] });
   };
 
   const mark = async (books: SelectableBook[], state: ReadingState | null) => {

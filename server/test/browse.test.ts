@@ -10,7 +10,7 @@
 import { autoShelf } from './auto-shelf.ts';
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rename, rm, stat, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rename, rm, stat, readdir, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import JSZip from 'jszip';
@@ -931,5 +931,26 @@ describe('the library scope of the book list', () => {
     assert.equal(ctx.db.get('SELECT book_id FROM user_books WHERE book_id = ?', row.book_id), undefined);
     assert.equal(ctx.db.get('SELECT book_id FROM reading_progress WHERE book_id = ?', row.book_id), undefined);
     assert.equal(ctx.db.get('SELECT id FROM notes WHERE id = ?', 'note-purge'), undefined);
+  });
+
+  test('maps EACCES on an unreadable library directory to 403 DIR_UNREADABLE', async (t) => {
+    if (process.getuid?.() === 0) {
+      t.skip('root bypasses directory mode bits');
+      return;
+    }
+    const locked = join(booksDir, 'locked-dir');
+    await mkdir(locked, { recursive: true });
+    await chmod(locked, 0o000);
+    t.after(async () => {
+      await chmod(locked, 0o755).catch(() => undefined);
+      await rm(locked, { recursive: true, force: true }).catch(() => undefined);
+    });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/library/browse?path=locked-dir',
+      headers: auth(),
+    });
+    assert.equal(res.statusCode, 403, res.body);
+    assert.equal((res.json() as { error: { code: string } }).error.code, 'DIR_UNREADABLE');
   });
 });
