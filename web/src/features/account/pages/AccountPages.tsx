@@ -16,9 +16,11 @@ import {
 } from '../../../shared/safari-version.ts';
 import { rememberAvatar } from '../../../shared/ui/use-avatar.ts';
 import { McpAccess } from '../../../ui/mcp-access.tsx';
+import { formatDateTime, useI18n } from '../../../shared/i18n/index.ts';
 
 /** 账号与连接 (/me/account): who is signed in, and to which server. */
 export function AccountPage() {
+  const { t } = useI18n();
   const runtime = useRuntime();
   const user = useAuthStore((state) => state.verifiedUser ?? state.session?.user ?? null);
   const account = runtime.mediaApi.accountInfo();
@@ -36,7 +38,12 @@ export function AccountPage() {
   const detected = safariVersionFromUa(navigator.userAgent);
   const versionDirty = version.trim() !== readSafariOverride();
   return (
-    <MediaPageFrame className="media-secondary-page account-page" title="账号与连接" backTo="/me" backLabel="返回我的">
+    <MediaPageFrame
+      className="media-secondary-page account-page"
+      title={t('nav.title.account')}
+      backTo="/me"
+      backLabel={t('settings.backToMe')}
+    >
       <div className="account-scroll">
         <MediaAccountPanel
           account={shown}
@@ -65,20 +72,22 @@ export function AccountPage() {
           {ios && (
             <>
               <label className="media-setting-field">
-                <span>iOS 版本</span>
+                <span>{t('settings.account.iosVersion')}</span>
                 <input
-                  aria-label="iOS 版本"
+                  aria-label={t('settings.account.iosVersion')}
                   inputMode="decimal"
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={16}
                   value={version}
-                  placeholder={detected || '例如 27.2'}
+                  placeholder={detected || t('settings.account.iosPlaceholder')}
                   onChange={(event) => setVersion(event.target.value)}
                 />
               </label>
               <p className="media-manager-note">
-                只保存在这台设备，用来匹配页面留白。留空则使用浏览器报告的{detected ? ` ${detected}` : '版本'}。
+                {detected
+                  ? t('settings.account.iosNoteDetected', { version: detected })
+                  : t('settings.account.iosNote')}
               </p>
             </>
           )}
@@ -89,20 +98,13 @@ export function AccountPage() {
   );
 }
 
-const SYNC_LABELS: Record<SyncState, string> = {
-  idle: '已连接',
-  syncing: '正在同步',
-  offline: '离线',
-  error: '同步出错',
-  'signed-out': '登录已失效',
-};
-
 /**
  * 同步状态: the sidebar and 我的 only have room for the verdict ("同步出错"); this is
  * where it is explained — what the engine last said, when it last succeeded, and a
  * way to try again now instead of waiting out the backoff.
  */
 function SyncPanel() {
+  const { t } = useI18n();
   const runtime = useRuntime();
   const status = useSyncStore((state) => state.status);
   const [busy, setBusy] = useState(false);
@@ -112,26 +114,26 @@ function SyncPanel() {
   };
   const working = busy || status.state === 'syncing';
   return (
-    <section className="media-account-panel account-sync" aria-label="同步状态">
-      <h3>同步</h3>
+    <section className="media-account-panel account-sync" aria-label={t('settings.sync.panel')}>
+      <h3>{t('settings.sync.title')}</h3>
       <dl>
-        <dt>状态</dt>
+        <dt>{t('settings.sync.state')}</dt>
         <dd data-state={status.state} role="status">
-          {SYNC_LABELS[status.state]}
-          {status.state === 'idle' && status.pending ? '，有改动等待上传' : ''}
+          {t(`settings.sync.${status.state satisfies SyncState}`)}
+          {status.state === 'idle' && status.pending ? t('settings.sync.pending') : ''}
         </dd>
         {status.message && (
           <>
-            <dt>{status.state === 'error' ? '原因' : '说明'}</dt>
+            <dt>{status.state === 'error' ? t('settings.sync.reason') : t('settings.sync.detail')}</dt>
             <dd>{status.message}</dd>
           </>
         )}
-        <dt>上次同步</dt>
-        <dd>{status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString() : '尚未同步'}</dd>
+        <dt>{t('settings.sync.lastSuccess')}</dt>
+        <dd>{status.lastSyncAt ? formatDateTime(status.lastSyncAt) : t('settings.sync.never')}</dd>
       </dl>
       {status.state !== 'signed-out' && (
         <button type="button" className="media-primary" disabled={working} onClick={retry}>
-          {working ? '正在同步…' : '立即同步'}
+          {working ? t('settings.sync.running') : t('settings.sync.now')}
         </button>
       )}
     </section>
@@ -143,15 +145,16 @@ function SyncPanel() {
  * settings sheet; back returns to whichever of them opened it (`state.returnTo`).
  */
 export function OpdsPage() {
+  const { t } = useI18n();
   const runtime = useRuntime();
   const returnTo = useLocation().state?.returnTo;
   const back = typeof returnTo === 'string' && returnTo.startsWith('/') ? returnTo : '/me';
   return (
     <MediaPageFrame
       className="media-secondary-page opds-page"
-      title="连接外部阅读器"
+      title={t('settings.opds.title')}
       backTo={back}
-      backLabel={back === '/me' ? '返回我的' : '返回上一页'}
+      backLabel={back === '/me' ? t('settings.backToMe') : t('settings.backToPrevious')}
     >
       <OpdsAccess
         api={runtime.api}
@@ -165,13 +168,14 @@ export function OpdsPage() {
 
 /** AI 助手接入 (/me/mcp): personal MCP Streamable HTTP tokens. */
 export function McpPage() {
+  const { t } = useI18n();
   const runtime = useRuntime();
   return (
     <MediaPageFrame
       className="media-secondary-page opds-page"
-      title="AI 助手接入（MCP）"
+      title={t('settings.mcp.title')}
       backTo="/me"
-      backLabel="返回我的"
+      backLabel={t('settings.backToMe')}
     >
       <McpAccess
         api={runtime.api}

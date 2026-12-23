@@ -1,6 +1,7 @@
 import { Notyf, NotyfEvent, type NotyfNotification } from 'notyf';
 import 'notyf/notyf.min.css';
 import '../styles/notifications.css';
+import { subscribeLocale, t } from '../shared/i18n/index.ts';
 
 export type NoticeKind = 'info' | 'success' | 'error' | 'loading';
 export interface NoticeAction {
@@ -39,7 +40,14 @@ function service(): Notyf {
     });
     container = document.querySelector<HTMLElement>('.notyf')!;
     announcer = document.querySelector<HTMLElement>('.notyf-announcer')!;
-    container.setAttribute('aria-label', '全局消息提示');
+    container.setAttribute('aria-label', t('common.notice.region'));
+    // Re-word the region and open close buttons on a language switch; the library lives as long as the page.
+    subscribeLocale(() => {
+      container?.setAttribute('aria-label', t('common.notice.region'));
+      for (const notice of active.values()) {
+        notice.node.querySelector('button')?.setAttribute('aria-label', t('common.notice.dismiss'));
+      }
+    });
     // Each visible message supplies the appropriate status/alert semantics.
     announcer.setAttribute('aria-live', 'off');
     announcer.setAttribute('aria-hidden', 'true');
@@ -123,7 +131,7 @@ export function notify(message: string, options: NoticeOptions = {}, id = Symbol
   const close = node.querySelector<HTMLButtonElement>('.notyf__dismiss-btn');
   if (close) {
     close.type = 'button';
-    close.setAttribute('aria-label', '关闭提示');
+    close.setAttribute('aria-label', t('common.notice.dismiss'));
   }
   active.set(id, { notification, node, message, kind, ...(actionLabel !== undefined ? { actionLabel } : {}) });
   notification.on(NotyfEvent.Dismiss, () => dismissNotice(id));

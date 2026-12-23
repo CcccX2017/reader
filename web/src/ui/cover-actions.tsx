@@ -12,6 +12,7 @@ import {
 import type { MenuItems } from './action-menu.tsx';
 import { ActionMenu, ActionSheet } from './action-menu.tsx';
 import { Icon } from './icon.tsx';
+import { t } from '../shared/i18n/index.ts';
 
 /** Keep a just-selected cover clear of the fixed `.shelf-select-bar`. */
 function revealCardAboveSelectBar(card: HTMLElement | null): void {
@@ -163,7 +164,7 @@ export function useHoldToSelect(onSelect: () => void, enabled: boolean) {
 /** The round check on a selected cover's bottom-right. */
 export function CoverCheck() {
   return (
-    <span className="book-selected" role="img" aria-label="已选中">
+    <span className="book-selected" role="img" aria-label={t('common.cover.selected')}>
       <Icon name="check" size={18} strong />
     </span>
   );
@@ -173,7 +174,7 @@ export function CoverCheck() {
 export function CoverMark({ selected }: { selected: boolean }) {
   if (selected) return <CoverCheck />;
   return (
-    <span className="book-check" role="img" aria-label="未选中">
+    <span className="book-check" role="img" aria-label={t('common.cover.unselected')}>
       <Icon name="check" size={18} strong />
     </span>
   );
@@ -269,10 +270,16 @@ export function useCoverActions(
   }, [coarse]);
   const enabled = coarse && !!items?.some(Boolean);
   const hold = useHoldToSelect(() => setSelected(true), enabled);
-  const heading = `《${title}》`;
+  const heading = t('shelf.book.quoted', { title });
   const menu =
     !coarse && items ? (
-      <ActionMenu glass className="book-more" label={`${title} 的操作`} title={heading} items={items} />
+      <ActionMenu
+        glass
+        className="book-more"
+        label={t('shelf.book.actions', { title })}
+        title={heading}
+        items={items}
+      />
     ) : null;
   const sheet =
     selected && items ? (

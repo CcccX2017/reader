@@ -1,5 +1,6 @@
 import { describeError } from '../../../api/errors.ts';
 import type { SourceEntry } from '../../../api/sources.ts';
+import { useI18n } from '../../../shared/i18n/index.ts';
 import { Sheet } from '../../../ui/sheet.tsx';
 import { SHELF_ACTION_LABELS } from '../../../ui/shelf-membership.ts';
 import { Button } from '../../../ui/toolkit.tsx';
@@ -40,11 +41,12 @@ export function SourceBookDetailSheet({
   onEdit?(): void;
   onCover?(): void;
 }) {
+  const { t } = useI18n();
   const options = detail.options ?? [];
   const shelfBookId = publicationId;
   return (
     <Sheet
-      title={detail.title || '书籍详情'}
+      title={detail.title || t('sources.detail.title')}
       onClose={onClose}
       footer={
         shelfBookId ? (
@@ -55,17 +57,17 @@ export function SourceBookDetailSheet({
                 disabled={removing || acquiring}
                 onClick={() => onRemoveFromShelf(detail, shelfBookId)}
               >
-                {removing ? '处理中…' : SHELF_ACTION_LABELS.remove}
+                {removing ? t('sources.detail.processing') : SHELF_ACTION_LABELS.remove}
               </Button>
             )}
             {onGoToShelf && (
               <Button disabled={removing} onClick={onGoToShelf}>
-                前往书架
+                {t('sources.action.goToShelf')}
               </Button>
             )}
             {onRead && (
               <Button className="primary" disabled={removing} onClick={() => onRead(shelfBookId)}>
-                阅读
+                {t('sources.action.read')}
               </Button>
             )}
           </>
@@ -82,18 +84,20 @@ export function SourceBookDetailSheet({
           ))
         ) : (
           <Button className="primary" disabled={acquiring} onClick={() => onAcquire(detail)}>
-            加入书架
+            {t('sources.action.addToShelf')}
           </Button>
         )
       }
     >
-      <FloatingNotice message={pending ? '正在读取书籍详情…' : ''} busy />
+      <FloatingNotice message={pending ? t('sources.detail.loading') : ''} busy />
       <div className="book-detail">
-        <p className="book-detail-author">{detail.authors?.join('、') || '作者未知'}</p>
+        <p className="book-detail-author">
+          {detail.authors?.join(t('sources.author.separator')) || t('sources.author.unknown')}
+        </p>
         {(onEdit || onCover) && (
           <div className="explore-detail-edit">
-            {onEdit && <Button onClick={onEdit}>编辑信息</Button>}
-            {onCover && <Button onClick={onCover}>设置封面</Button>}
+            {onEdit && <Button onClick={onEdit}>{t('sources.detail.edit')}</Button>}
+            {onCover && <Button onClick={onCover}>{t('sources.detail.setCover')}</Button>}
           </div>
         )}
         {error && (
@@ -102,7 +106,7 @@ export function SourceBookDetailSheet({
           </p>
         )}
         <p className={detail.description ? 'book-detail-description' : 'book-detail-description book-detail-empty'}>
-          {detail.description || '暂无简介'}
+          {detail.description || t('sources.detail.noDescription')}
         </p>
       </div>
     </Sheet>

@@ -1,3 +1,5 @@
+import { t } from '../shared/i18n/index.ts';
+
 export interface Release {
   server: string;
   web: string;
@@ -37,11 +39,11 @@ const BUILD_ID = /^[a-f0-9]{20}$/;
 
 export type UpdateCheck = 'current' | 'ready' | 'shell' | 'dev';
 
-const UPDATE_LABEL: Record<UpdateCheck, string> = {
-  current: '已是最新',
-  ready: '发现新版本',
-  shell: '已是安装包中的版本',
-  dev: '当前是开发页面',
+const UPDATE_LABEL: Record<UpdateCheck, () => string> = {
+  current: () => t('settings.about.current'),
+  ready: () => t('settings.about.ready'),
+  shell: () => t('settings.about.shell'),
+  dev: () => t('settings.about.dev'),
 };
 
 /**
@@ -55,22 +57,23 @@ export function judgeUpdate(
   nativeShell: boolean,
   runningWeb: string | undefined,
 ): { state: UpdateCheck; label: string } {
-  if (nativeShell) return { state: 'shell', label: UPDATE_LABEL.shell };
-  if (!runningWeb) return { state: 'dev', label: UPDATE_LABEL.dev };
+  if (nativeShell) return { state: 'shell', label: UPDATE_LABEL.shell() };
+  if (!runningWeb) return { state: 'dev', label: UPDATE_LABEL.dev() };
   const state = runningWeb === release.web ? 'current' : 'ready';
-  return { state, label: UPDATE_LABEL[state] };
+  return { state, label: UPDATE_LABEL[state]() };
 }
 
 /** One read of the release now in service. The event stream is for pages that stay open. */
 export async function fetchRelease(baseUrl: string): Promise<Release> {
   const root = baseUrl || (typeof location === 'undefined' ? '' : location.origin);
-  if (!root) throw new Error('没有服务地址');
+  if (!root) throw new Error(t('error.release.noServer'));
   const response = await fetch(new URL('/api/v1/release', root.endsWith('/') ? root : `${root}/`));
   if (!response.ok) throw new Error(String(response.status));
   const body: unknown = await response.json();
-  if (!body || typeof body !== 'object') throw new Error('版本响应无法读取');
+  if (!body || typeof body !== 'object') throw new Error(t('error.release.unreadable'));
   const record = body as { server?: unknown; web?: unknown; image?: unknown; imageTag?: unknown };
-  if (typeof record.server !== 'string' || typeof record.web !== 'string') throw new Error('版本响应无法读取');
+  if (typeof record.server !== 'string' || typeof record.web !== 'string')
+    throw new Error(t('error.release.unreadable'));
   const image = typeof record.image === 'string' && /^[a-f0-9]{12}$/.test(record.image) ? record.image : undefined;
   const imageTag =
     typeof record.imageTag === 'string' && /^(latest|\d+\.\d+\.\d+|sha-[a-f0-9]{4,40})$/.test(record.imageTag)

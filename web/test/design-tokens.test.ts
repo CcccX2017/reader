@@ -33,7 +33,7 @@ describe('design tokens', () => {
             value!,
           ),
         )
-        .map((match) => `${relative(root, file)}: ${match[0].trim()}`)
+        .map((match) => `${relative(root, file).split('\\').join('/')}: ${match[0].trim()}`)
         .filter((entry) => {
           if (!allowlist.has(entry)) return true;
           seen.add(entry);
@@ -69,7 +69,7 @@ describe('design tokens', () => {
         .filter(
           ([, value]) => !/^(?:none|var\(--[\w-]+\)(?:\s+var\(--[\w-]+\))*)(?:\s*!important)?$/.test(value!.trim()),
         )
-        .map((match) => `${relative(root, file)}: ${match[0]}`)
+        .map((match) => `${relative(root, file).split('\\').join('/')}: ${match[0]}`)
         .filter((entry) => {
           if (!allowlist.has(entry)) return true;
           seen.add(entry);

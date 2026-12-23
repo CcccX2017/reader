@@ -3,7 +3,8 @@ import type { ChapterQuality, CredentialStatus, McpCredential, McpScope, OpdsCre
 import type { ReadingOverrides } from './types.ts';
 import { eventStream } from './event-stream.ts';
 import type { ExtensionField, ExtensionPage } from './sources.ts';
-import { ApiError, errorForStatus, parseErrorBody } from './errors.ts';
+import { ApiError, errorForStatus, parseErrorBody, readerFacing } from './errors.ts';
+import { t } from '../shared/i18n/translate.ts';
 import type {
   BatchResult,
   Book,
@@ -286,7 +287,7 @@ export class ReaderApi {
 
   /** Replaces the signed-in account's avatar (jpg/png/gif/webp, max 10MB). */
   async setAvatar(file: File, options: RequestOptions = {}): Promise<User> {
-    if (file.size > 10 * 1024 * 1024) throw new Error('头像图片不能超过 10MB');
+    if (file.size > 10 * 1024 * 1024) throw new Error(t('settings.account.avatarTooLarge'));
     const form = new FormData();
     form.set('file', file);
     const response = await this.request('/api/v1/auth/avatar', 'POST', form, options);
@@ -556,21 +557,21 @@ export class ReaderApi {
     this.streams.add(controller);
     try {
       const response = await this.request(path, 'POST', query, { ...options, signal, stream: true });
-      if (!response.stream) throw new ApiError('server', '搜索结果流缺失', 'INVALID_STREAM');
+      if (!response.stream) throw new ApiError('server', t('error.stream.missing'), 'INVALID_STREAM');
       for await (const event of eventStream(response.stream, signal)) {
         this.assertSession(generation);
         let data: unknown;
         try {
           data = JSON.parse(event.data);
         } catch {
-          throw new ApiError('server', '搜索事件格式错误', 'INVALID_STREAM');
+          throw new ApiError('server', t('error.stream.malformed'), 'INVALID_STREAM');
         }
         if (event.event === 'done') return;
         if (event.event === 'error') {
           const error = data as { message?: string; code?: string; status?: number };
           throw new ApiError(
             errorForStatus(error.status ?? 500),
-            error.message ?? '搜索失败',
+            error.message ?? t('error.stream.failed'),
             error.code ?? 'SEARCH_FAILED',
             error.status ?? 500,
           );
@@ -581,11 +582,11 @@ export class ReaderApi {
           typeof data !== 'object' ||
           !Array.isArray((data as SourcePage).items)
         ) {
-          throw new ApiError('server', '无效的搜索事件', 'INVALID_STREAM');
+          throw new ApiError('server', t('error.stream.invalid'), 'INVALID_STREAM');
         }
         yield data as SourcePage;
       }
-      throw new ApiError('offline', '搜索连接中断，已保留收到的结果，可继续搜索。', 'STREAM_INTERRUPTED');
+      throw readerFacing(new ApiError('offline', t('error.stream.interrupted'), 'STREAM_INTERRUPTED'));
     } catch (error) {
       // An idle stream may abort before yielding another event. Preserve the
       // account-change contract on that path as well as between events.
@@ -996,7 +997,7 @@ export class ReaderApi {
     const metadata = await this.request(path, 'HEAD', undefined, options);
     const length = Number(metadata.headers['content-length']);
     if (!Number.isSafeInteger(length) || length <= 0 || metadata.headers['accept-ranges'] !== 'bytes') {
-      throw new Error('PDF 在线阅读需要服务器支持字节范围请求');
+      throw readerFacing(new Error(t('error.pdf.rangeUnsupported')));
     }
     return {
       length,
@@ -1013,7 +1014,7 @@ export class ReaderApi {
           response.headers['content-range'] !== `bytes ${begin}-${end - 1}/${length}` ||
           response.bytes?.byteLength !== end - begin
         ) {
-          throw new Error('服务器返回了无效的 PDF 字节范围');
+          throw readerFacing(new Error(t('error.pdf.badRange')));
         }
         return response.bytes;
       },
@@ -1236,7 +1237,7 @@ export class ReaderApi {
   }
 
   async businessSiteIcon<T>(file: File): Promise<T> {
-    if (file.size > 5 * 1024 * 1024) throw new Error('系统图标不能超过 5MB');
+    if (file.size > 5 * 1024 * 1024) throw new Error(t('admin.business.iconTooLarge'));
     const form = new FormData();
     form.set('file', file);
     return (await this.request('/api/v1/admin/settings/site/icon', 'POST', form)).json as T;
@@ -1283,8 +1284,15 @@ export class ReaderApi {
   /** What the server's AI can do for a reader; older servers answer 404. */
   async aiCapabilities(
     options: RequestOptions = {},
-  ): Promise<{ summary: boolean; companion?: boolean; scan?: boolean; assist?: boolean }> {
+  ): Promise<{ summary: boolean; companion?: boolean; scan?: boolean; assist?: boolean; bilingual?: boolean }> {
     return this.get('/api/v1/ai/capabilities', options);
+  }
+  async aiBilingual(
+    bookId: string,
+    input: { target: string; paragraphs: string[]; polish: boolean },
+    options: RequestOptions = {},
+  ): Promise<{ translations: string[] }> {
+    return this.call('/api/v1/ai/bilingual', 'POST', { bookId, ...input }, options);
   }
   /** Translate, explain or answer a question about a passage the reader selected. */
   async aiAssist(

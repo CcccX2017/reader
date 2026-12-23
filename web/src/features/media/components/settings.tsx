@@ -6,6 +6,8 @@ import { useAvatar } from '../../../shared/ui/use-avatar.ts';
 import { DisplayNameInput } from '../../../shared/ui/display-name-input.tsx';
 import type { ReaderApi } from '../../../api/client.ts';
 import type { User } from '../../../api/types.ts';
+import { useI18n } from '../../../shared/i18n/index.ts';
+import { errorLiveText, resolveLiveText, type LiveText } from '../services/localized-text.ts';
 
 /**
  * 影音浏览: the media screens' per-device browsing preferences, the 影音浏览 section
@@ -13,43 +15,44 @@ import type { User } from '../../../api/types.ts';
  * a storage failure is reported and the control returns to what is stored.
  */
 export function MediaBrowseSettings({ scope }: { scope: string }) {
+  const { t } = useI18n();
   const [value, setValue] = useState(() => readMediaPreferences(scope));
-  const [error, setError] = useState('');
+  const [error, setError] = useState<LiveText>('');
   function change(patch: Partial<MediaPreferences>) {
     try {
       setValue(saveMediaPreferences(scope, { ...value, ...patch }));
       setError('');
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '保存失败');
+      setError(errorLiveText(failure, () => t('media.settings.saveFailed')));
     }
   }
   return (
     <div className="media-settings-panel">
       <label className="media-setting-field">
-        封面密度
+        {t('media.settings.density')}
         <MediaSelect
-          aria-label="封面密度"
+          aria-label={t('media.settings.density')}
           value={value.density}
           onChange={(event) => change({ density: event.currentTarget.value as MediaPreferences['density'] })}
         >
-          <option value="compact">紧凑（手机三列）</option>
-          <option value="comfortable">宽松（手机两列）</option>
+          <option value="compact">{t('media.settings.densityCompact')}</option>
+          <option value="comfortable">{t('media.settings.densityComfortable')}</option>
         </MediaSelect>
       </label>
       <label className="media-setting-field">
-        默认排序
+        {t('media.settings.defaultSort')}
         <MediaSelect
-          aria-label="默认排序"
+          aria-label={t('media.settings.defaultSort')}
           value={value.sort ?? 'default'}
           onChange={(event) => change({ sort: event.currentTarget.value as NonNullable<MediaPreferences['sort']> })}
         >
-          <option value="default">默认顺序</option>
-          <option value="title-asc">名称升序</option>
-          <option value="title-desc">名称降序</option>
+          <option value="default">{t('media.sort.default')}</option>
+          <option value="title-asc">{t('media.sort.titleAsc')}</option>
+          <option value="title-desc">{t('media.sort.titleDesc')}</option>
         </MediaSelect>
       </label>
       <label className="media-settings-check">
-        <span>首页显示最近续播</span>
+        <span>{t('media.settings.showContinue')}</span>
         <input
           type="checkbox"
           role="switch"
@@ -58,7 +61,7 @@ export function MediaBrowseSettings({ scope }: { scope: string }) {
         />
       </label>
       <label className="media-settings-check">
-        <span>列表工具栏显示来源库</span>
+        <span>{t('media.settings.showLibraryName')}</span>
         <input
           type="checkbox"
           role="switch"
@@ -66,7 +69,7 @@ export function MediaBrowseSettings({ scope }: { scope: string }) {
           onChange={(event) => change({ showLibraryName: event.currentTarget.checked })}
         />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{resolveLiveText(error)}</p>}
     </div>
   );
 }
@@ -97,6 +100,7 @@ export function MediaAccountPanel({
   onExtraSave?(): void;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   const stored = account.displayName === account.username ? '' : account.displayName;
   const [draft, setDraft] = useState(stored);
   const [busy, setBusy] = useState(false);
@@ -136,7 +140,7 @@ export function MediaAccountPanel({
         if (prev) URL.revokeObjectURL(prev);
         return null;
       });
-      setAvatarError(reason instanceof Error ? reason.message : '头像更新失败');
+      setAvatarError(reason instanceof Error ? reason.message : t('media.settings.avatarFailed'));
     } finally {
       setAvatarBusy(false);
     }
@@ -152,7 +156,7 @@ export function MediaAccountPanel({
         return null;
       });
     } catch (reason) {
-      setAvatarError(reason instanceof Error ? reason.message : '清除头像失败');
+      setAvatarError(reason instanceof Error ? reason.message : t('media.settings.avatarClearFailed'));
     } finally {
       setAvatarBusy(false);
     }
@@ -163,7 +167,7 @@ export function MediaAccountPanel({
       <button
         type="button"
         className={waiting ? 'media-account-avatar is-upload is-pending' : 'media-account-avatar is-upload'}
-        aria-label="更换头像"
+        aria-label={t('media.settings.avatarChange')}
         disabled={avatarBusy}
         onClick={() => inputRef.current?.click()}
       >
@@ -174,7 +178,7 @@ export function MediaAccountPanel({
         hidden
         type="file"
         accept="image/jpeg,image/png,image/gif,image/webp"
-        aria-label="选择头像图片"
+        aria-label={t('media.settings.avatarPick')}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
@@ -191,11 +195,11 @@ export function MediaAccountPanel({
     <section className="media-account-panel">
       <h2>{name}</h2>
       <p>
-        @{account.username} · {account.role === 'admin' ? '管理员' : '普通用户'}
+        @{account.username} · {account.role === 'admin' ? t('settings.mine.admin') : t('media.settings.regularUser')}
       </p>
-      <p className="media-manager-note">共享作品资料，收藏、队列和播放进度按账号隔离</p>
+      <p className="media-manager-note">{t('media.settings.accountNote')}</p>
       <dl>
-        <dt>当前服务器</dt>
+        <dt>{t('media.settings.currentServer')}</dt>
         <dd>{account.server || window.location.origin}</dd>
       </dl>
       {(onDisplayName || onAvatar || children) && (
@@ -213,19 +217,19 @@ export function MediaAccountPanel({
               setSaved(true);
             })()
               .catch((reason) => {
-                setError(reason instanceof Error ? reason.message : '保存失败');
+                setError(reason instanceof Error ? reason.message : t('media.settings.saveFailed'));
               })
               .finally(() => setBusy(false));
           }}
         >
           {(onAvatar || face) && (
             <div className="media-setting-field media-account-avatar-field">
-              <span>头像</span>
+              <span>{t('media.settings.avatar')}</span>
               <div className="media-account-avatar-control">
                 {avatar}
                 {(account.avatarUrl || preview) && onClearAvatar && (
                   <button type="button" className="button" disabled={avatarBusy} onClick={() => void clear()}>
-                    {avatarBusy ? '处理中…' : '清除'}
+                    {avatarBusy ? t('media.settings.working') : t('common.action.clear')}
                   </button>
                 )}
               </div>
@@ -233,9 +237,9 @@ export function MediaAccountPanel({
           )}
           {onDisplayName && (
             <label className="media-setting-field">
-              <span>显示名</span>
+              <span>{t('media.settings.displayName')}</span>
               <DisplayNameInput
-                ariaLabel="显示名"
+                ariaLabel={t('media.settings.displayName')}
                 value={draft}
                 placeholder={account.username}
                 disabled={busy}
@@ -251,10 +255,10 @@ export function MediaAccountPanel({
           <div className="media-account-name-actions">
             {(onDisplayName || children) && (
               <button type="submit" className="button primary" disabled={(!dirty && !extraDirty) || busy}>
-                {busy ? '保存中…' : '保存'}
+                {busy ? t('media.settings.saving') : t('common.action.save')}
               </button>
             )}
-            {saved && !dirty && <span role="status">已保存</span>}
+            {saved && !dirty && <span role="status">{t('media.settings.saved')}</span>}
             {(error || avatarError) && <span role="alert">{error || avatarError}</span>}
           </div>
         </form>

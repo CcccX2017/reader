@@ -99,7 +99,7 @@ export async function createAppRuntime(defaultServerUrl = '') {
    */
   const syncFaults = { count: 0 };
   const syncApi = Object.create(api) as ReaderApi;
-  const syncFaultError = (): ApiError => new ApiError('server', '调试注入的同步失败', 'DEBUG_SYNC_FAULT');
+  const syncFaultError = (): ApiError => new ApiError('server', 'Injected sync failure', 'DEBUG_SYNC_FAULT');
   syncApi.push = async (...args: Parameters<ReaderApi['push']>) => {
     if (syncFaults.count > 0) {
       syncFaults.count -= 1;
@@ -120,11 +120,11 @@ export async function createAppRuntime(defaultServerUrl = '') {
       /** Queues `n` sync failures; pass 4 to reach the error toast past the 3 silent auto-retries. */
       fail(n = 4) {
         syncFaults.count = n;
-        return `已注入 ${n} 次同步失败：前 3 次静默重试（约 4s/8s/16s 退避），第 4 次失败后弹出错误提示`;
+        return `Injected ${n} sync failures: the first 3 retry silently (about 4s/8s/16s backoff), the 4th shows the error toast`;
       },
       ok() {
         syncFaults.count = 0;
-        return '已清除注入的故障，下一次同步恢复正常';
+        return 'Cleared the injected fault; the next sync runs normally';
       },
       syncNow: () => sync.syncNow(),
       status: () => sync.status(),
@@ -312,6 +312,9 @@ export async function createAppRuntime(defaultServerUrl = '') {
         stopSession();
         stopSync();
       };
+    },
+    dispose() {
+      player?.destroy();
     },
   };
 }

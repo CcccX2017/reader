@@ -6,6 +6,7 @@ import type { MenuItems } from '../../ui/action-menu.tsx';
 import { ChangeCoverSheet, type CoverBook } from '../../ui/change-cover-sheet.tsx';
 import { DialogView, type Dialog } from '../../ui/dialog.tsx';
 import { rememberCover } from './cover-cache.ts';
+import { t } from '../../shared/i18n/index.ts';
 
 /**
  * Sets or restores one book's cover from the ⋯ menu.
@@ -68,7 +69,7 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
       show(book, file);
       onChanged?.(book);
     } catch (error) {
-      onError(error instanceof Error ? error.message : '封面更新失败，请稍后重试。');
+      onError(error instanceof Error ? error.message : t('shelf.cover.updateFailed'));
     } finally {
       setBusy(false);
     }
@@ -85,7 +86,7 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
       show(book);
       onChanged?.(book);
     } catch (error) {
-      onError(error instanceof Error ? error.message : '封面更新失败，请稍后重试。');
+      onError(error instanceof Error ? error.message : t('shelf.cover.updateFailed'));
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
       show(book);
       onChanged?.(book);
     } catch (error) {
-      onError(error instanceof Error ? error.message : '恢复封面失败，请稍后重试。');
+      onError(error instanceof Error ? error.message : t('shelf.cover.restoreFailed'));
     } finally {
       setBusy(false);
     }
@@ -111,7 +112,7 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
       hidden
       type="file"
       accept="image/jpeg,image/png,image/gif,image/webp"
-      aria-label="选择封面图片"
+      aria-label={t('shelf.cover.pickFile')}
       onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
@@ -127,11 +128,11 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
           dialog={
             {
               kind: 'pick',
-              title: '设置封面',
+              title: t('shelf.action.setCover'),
               options: [
-                { value: 'file', label: '选择本地图片' },
-                { value: 'url', label: '使用网络链接' },
-                { value: 'source', label: '从书源选择' },
+                { value: 'file', label: t('shelf.cover.local') },
+                { value: 'url', label: t('shelf.cover.url') },
+                { value: 'source', label: t('shelf.cover.source') },
               ],
               resolve: (_value: string | null) => undefined,
             } satisfies Dialog
@@ -150,7 +151,7 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
           dialog={
             {
               kind: 'prompt',
-              title: '封面图片链接',
+              title: t('shelf.cover.urlTitle'),
               value: '',
               resolve: (_value: string | null) => undefined,
             } satisfies Dialog
@@ -176,9 +177,9 @@ export function useCustomCover(onError: (message: string) => void, onChanged?: (
   );
 
   const menu = (book: CoverBook): MenuItems => [
-    { label: '设置封面', disabled: busy, onSelect: () => open(book) },
+    { label: t('shelf.action.setCover'), disabled: busy, onSelect: () => open(book) },
     book.manualFields?.includes('cover')
-      ? { label: '恢复原封面', disabled: busy, onSelect: () => void clear(book.id) }
+      ? { label: t('shelf.action.restoreOriginalCover'), disabled: busy, onSelect: () => void clear(book.id) }
       : undefined,
   ];
 

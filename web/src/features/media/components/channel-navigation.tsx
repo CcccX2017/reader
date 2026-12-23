@@ -3,12 +3,13 @@ import { Link, useLocation } from 'react-router-dom';
 import { useSettingsStore } from '../../../shared/stores/settings.store.ts';
 import { channelCategories, channelLabels } from '../hooks/use-media-channel.ts';
 import type { MediaChannel } from '../api/media-api.ts';
+import { useI18n } from '../../../shared/i18n/index.ts';
 
-/** The three media channels. Reading, home and the account page live in the app navigation. */
+/** The three media channels (`label` is a message key). Reading, home and the account page live in the app navigation. */
 export const mediaChannels = [
-  { id: 'video', label: '影视', icon: 'video' },
-  { id: 'music', label: '音乐', icon: 'music' },
-  { id: 'audiobook', label: '有声书', icon: 'audiobook' },
+  { id: 'video', label: channelLabels.video, icon: 'video' },
+  { id: 'music', label: channelLabels.music, icon: 'music' },
+  { id: 'audiobook', label: channelLabels.audiobook, icon: 'audiobook' },
 ] as const;
 
 /** Landing URL of a channel. Music and audiobook must not stop at `/media/music` or
@@ -58,6 +59,7 @@ function stepChannelTravel(offset: number, velocity: number, dt: number): { offs
  * step (影视 → 音乐) takes as long as 首页 → 书架 and a jump still crosses 音乐.
  */
 export function ChannelSegments({ current }: { current: string }) {
+  const { t } = useI18n();
   const glass = useSettingsStore((state) => state.settings.navStyle) === 'glass';
   const index = Math.max(
     0,
@@ -114,7 +116,7 @@ export function ChannelSegments({ current }: { current: string }) {
     };
   }, [index, glass]);
   return (
-    <nav className="media-channel-segments" aria-label="切换内容频道">
+    <nav className="media-channel-segments" aria-label={t('media.channel.switch')}>
       {glass ? (
         <span
           ref={thumbRef}
@@ -127,7 +129,7 @@ export function ChannelSegments({ current }: { current: string }) {
       ) : null}
       {mediaChannels.map(({ id, label }) => (
         <a key={id} href={'#' + channelPath(id)} aria-current={id === current ? 'page' : undefined}>
-          {label}
+          {t(label)}
         </a>
       ))}
     </nav>
@@ -139,10 +141,11 @@ export function ChannelSegments({ current }: { current: string }) {
  * generic catalog and the narrator page so both draw the same row.
  */
 export function CatalogTabs({ channel }: { channel: MediaChannel }) {
+  const { t } = useI18n();
   const { pathname } = useLocation();
   const categories = channelCategories[channel];
   return (
-    <nav className="media-tabs" aria-label={`${channelLabels[channel]}分类`}>
+    <nav className="media-tabs" aria-label={t('media.channel.categories', { channel: t(channelLabels[channel]) })}>
       {categories.map((item, index) => {
         const isDefault = index === 0;
         // The first category answers at both the channel's bare path and its own one
@@ -156,7 +159,7 @@ export function CatalogTabs({ channel }: { channel: MediaChannel }) {
             to={isDefault ? `/media/${channel}` : own}
             aria-current={selected ? 'page' : undefined}
           >
-            {item.label}
+            {t(item.label)}
           </Link>
         );
       })}

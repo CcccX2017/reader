@@ -13,8 +13,19 @@ import { BookMetadataSheet } from '../../ui/book-metadata-sheet.tsx';
 import { describeShelfAction, SHELF_ACTION_LABELS } from '../../ui/shelf-membership.ts';
 import { Icon } from '../../ui/toolkit.tsx';
 import { useCustomCover } from './custom-cover.tsx';
+import { t } from '../../shared/i18n/index.ts';
 
-export const READING_LABELS: Record<ReadingState, string> = { reading: '在读', want: '想读', finished: '已读' };
+export const READING_LABELS: Record<ReadingState, string> = {
+  get reading() {
+    return t('shelf.status.reading');
+  },
+  get want() {
+    return t('shelf.status.want');
+  },
+  get finished() {
+    return t('shelf.status.finished');
+  },
+};
 export const READING_STATES = ['reading', 'want', 'finished'] as const;
 
 /** A book the selection bar can act on. `shelfState` is omitted on the shelf, where every book is on it. */
@@ -112,7 +123,7 @@ export function useBookCommands(finish: () => void) {
       await invalidate();
       finish();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '标记失败，请稍后重试。');
+      setError(reason instanceof Error ? reason.message : t('shelf.action.markFailed'));
     }
   };
 
@@ -125,7 +136,11 @@ export function useBookCommands(finish: () => void) {
       notify(describeShelfAction(action, result), { kind: result.applied ? 'success' : 'error' });
       finish();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : `${SHELF_ACTION_LABELS[action]}失败，请稍后重试。`);
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : t('sources.shelf.removeFailed', { action: SHELF_ACTION_LABELS[action] }),
+      );
     }
   };
 
@@ -141,32 +156,34 @@ export function useBookCommands(finish: () => void) {
       finish();
       notify(
         result.deleted
-          ? `已删除 ${result.deleted} 本${result.failed.length ? `，${result.failed.length} 本失败` : ''}`
-          : '没有删除任何书',
+          ? t('shelf.delete.done', { count: result.deleted }) +
+              (result.failed.length ? t('shelf.delete.doneFailed', { count: result.failed.length }) : '')
+          : t('shelf.delete.none'),
         { kind: result.deleted && !result.failed.length ? 'success' : 'error' },
       );
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '删除失败，请稍后重试。');
+      setError(reason instanceof Error ? reason.message : t('shelf.delete.failed'));
     }
   };
 
   const menuFor = (book: SelectableBook): MenuItems => [
     ...(onShelf(book)
       ? READING_STATES.filter((state) => state !== book.readingState).map((state) => ({
-          label: '标记为' + READING_LABELS[state],
+          label: t('shelf.action.markAs', { status: READING_LABELS[state] }),
           onSelect: () => void mark([book], state),
         }))
       : []),
-    onShelf(book) && book.readingState && { label: '清除标记', onSelect: () => void mark([book], null) },
+    onShelf(book) &&
+      book.readingState && { label: t('shelf.action.clearMark'), onSelect: () => void mark([book], null) },
     // A local book's metadata and cover are shared, so only an administrator changes
     // them. A book from a book source stays the reader's.
     ...(admin || book.format === 'chapters'
-      ? [{ label: '编辑信息', onSelect: () => setEditingId(book.id) }, ...covers.menu(book)]
+      ? [{ label: t('shelf.action.editInfo'), onSelect: () => setEditingId(book.id) }, ...covers.menu(book)]
       : []),
     book.shelfState === 'off'
       ? { label: SHELF_ACTION_LABELS.add, onSelect: () => void shelve([book], 'add') }
       : { label: SHELF_ACTION_LABELS.remove, danger: true, onSelect: () => setRemoveTargets([book]) },
-    admin && { label: '删除', danger: true, onSelect: () => setDeleteTargets([book]) },
+    admin && { label: t('shelf.action.delete'), danger: true, onSelect: () => setDeleteTargets([book]) },
   ];
 
   const actionsFor = (chosen: SelectableBook[]): SelectAction[] => {
@@ -174,11 +191,26 @@ export function useBookCommands(finish: () => void) {
     const absent = chosen.filter((book) => book.shelfState === 'off');
     const one = chosen.length === 1 ? chosen[0] : undefined;
     return [
-      { label: '在读', icon: 'book', disabled: !present.length, onSelect: () => void mark(present, 'reading') },
-      { label: '想读', icon: 'bookmark', disabled: !present.length, onSelect: () => void mark(present, 'want') },
-      { label: '已读', icon: 'check', disabled: !present.length, onSelect: () => void mark(present, 'finished') },
       {
-        label: '编辑信息',
+        label: t('shelf.status.reading'),
+        icon: 'book',
+        disabled: !present.length,
+        onSelect: () => void mark(present, 'reading'),
+      },
+      {
+        label: t('shelf.status.want'),
+        icon: 'bookmark',
+        disabled: !present.length,
+        onSelect: () => void mark(present, 'want'),
+      },
+      {
+        label: t('shelf.status.finished'),
+        icon: 'check',
+        disabled: !present.length,
+        onSelect: () => void mark(present, 'finished'),
+      },
+      {
+        label: t('shelf.action.editInfo'),
         icon: 'edit',
         disabled: !one || (one.format !== 'chapters' && !admin),
         onSelect: () => {
@@ -186,16 +218,21 @@ export function useBookCommands(finish: () => void) {
         },
       },
       {
-        label: '设置封面',
+        label: t('shelf.action.setCover'),
         icon: 'upload',
         disabled: !one || (one.format !== 'chapters' && !admin) || covers.busy,
         onSelect: () => {
           if (one) covers.open(one);
         },
       },
-      { label: '清除标记', icon: 'close', disabled: !present.length, onSelect: () => void mark(present, null) },
       {
-        label: '恢复封面',
+        label: t('shelf.action.clearMark'),
+        icon: 'close',
+        disabled: !present.length,
+        onSelect: () => void mark(present, null),
+      },
+      {
+        label: t('shelf.action.restoreCover'),
         icon: 'refresh',
         disabled: !one || !one.manualFields?.includes('cover') || covers.busy,
         onSelect: () => {
@@ -222,7 +259,7 @@ export function useBookCommands(finish: () => void) {
       ...(admin
         ? [
             {
-              label: '删除',
+              label: t('shelf.action.delete'),
               icon: 'trash' as const,
               danger: true,
               disabled: !chosen.length,
@@ -255,8 +292,8 @@ export function useBookCommands(finish: () => void) {
               title: SHELF_ACTION_LABELS.remove,
               body:
                 removeTargets.length === 1
-                  ? `《${removeTargets[0]?.title || '未命名'}》会从你的书架上消失，书库里的文件不受影响，之后可以在书库重新加入。`
-                  : `这 ${removeTargets.length} 本会从你的书架上消失，书库里的文件不受影响，之后可以在书库重新加入。`,
+                  ? t('shelf.remove.body', { title: removeTargets[0]?.title || t('common.untitled') })
+                  : t('shelf.remove.bodyMany', { count: removeTargets.length }),
               resolve: (_answer: boolean) => undefined,
             } satisfies Dialog
           }
@@ -273,15 +310,15 @@ export function useBookCommands(finish: () => void) {
           dialog={
             {
               kind: 'confirm',
-              title: '删除',
+              title: t('shelf.action.delete'),
               body:
                 deleteTargets.length === 1
-                  ? `《${deleteTargets[0]?.title || '未命名'}》的文件会从书库删除，阅读进度、笔记和封面也不会保留，无法恢复。`
-                  : `这 ${deleteTargets.length} 本的文件会从书库删除，阅读进度、笔记和封面也不会保留，无法恢复。`,
+                  ? t('shelf.delete.bodyOne', { title: deleteTargets[0]?.title || t('common.untitled') })
+                  : t('shelf.delete.bodyMany', { count: deleteTargets.length }),
               resolve: (_answer: boolean) => undefined,
             } satisfies Dialog
           }
-          destructive="删除"
+          destructive={t('shelf.action.delete')}
           onClose={(answer) => {
             const targets = deleteTargets;
             setDeleteTargets(null);
@@ -309,14 +346,14 @@ export function BookSelectHead({
   return (
     <header className="shelf-head shelf-select-head">
       <button type="button" className="shelf-select-side" onClick={onAll}>
-        {allPicked ? '取消全选' : '全选'}
+        {allPicked ? t('shelf.select.clearAll') : t('shelf.select.all')}
       </button>
       <div className="shelf-select-title">
-        <strong>选择书籍</strong>
-        <span>已选择 {count} 本</span>
+        <strong>{t('shelf.select.title')}</strong>
+        <span>{t('shelf.select.count', { count })}</span>
       </div>
       <button type="button" className="shelf-select-side" onClick={onCancel}>
-        取消
+        {t('common.action.cancel')}
       </button>
     </header>
   );
@@ -341,7 +378,7 @@ export function BookSelectBar({ actions }: { actions: SelectAction[] }) {
     };
   }, []);
   return (
-    <div className="shelf-select-bar" role="toolbar" aria-label="已选书籍的操作">
+    <div className="shelf-select-bar" role="toolbar" aria-label={t('shelf.select.toolbar')}>
       {actions.map((action) => (
         <button
           key={action.label}

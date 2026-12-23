@@ -1,4 +1,4 @@
-import { appName, pageTitle, subscribeAppName } from './page-title.ts';
+import { appName, applyPageTitle, subscribeAppName } from './page-title.ts';
 import { applySiteBrand } from './site-branding.ts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -19,6 +19,7 @@ import { playerPath } from '../features/media/stores/playback.store.ts';
 import { rememberLoginTheme, ThemeController } from '../shared/theme/theme.ts';
 import { useMediaEnabled } from '../shared/stores/features.ts';
 import { dismissAppStartup } from './startup.ts';
+import { useI18n } from '../shared/i18n/index.ts';
 
 export function AppShell() {
   return (
@@ -67,10 +68,9 @@ function AuthenticatedShell() {
   useEffect(() => subscribeAppName(() => setBrand(appName())), []);
   useEffect(() => {
     let live = true;
-    void runtime.api
-      .instance()
+    void Promise.resolve(runtime.api.instance?.())
       .then((info) => {
-        if (live) applySiteBrand(info, runtime.api.baseUrl);
+        if (live && info) applySiteBrand(info, runtime.api.baseUrl);
       })
       .catch(() => undefined);
     return () => {
@@ -79,7 +79,7 @@ function AuthenticatedShell() {
   }, [runtime]);
   // A book sets its own title. Updating the site name must not replace that.
   useEffect(() => {
-    if (!location.pathname.startsWith('/book/')) document.title = pageTitle(location.pathname);
+    if (!location.pathname.startsWith('/book/')) applyPageTitle(location.pathname);
   }, [location.pathname, brand]);
   // Once per visit, and only when the app opened on the home page. A later
   // return to 首页 must not pull the reader back into the last book.
@@ -177,12 +177,13 @@ export function AuthBoundary({ children }: { children?: ReactNode }) {
 /** Media routes: the page itself. Theme and navigation belong to AuthenticatedShell. */
 export function MediaLayout() {
   const enabled = useMediaEnabled();
+  const { t } = useI18n();
   if (!enabled)
     return (
       <section className="media-screen media-page" role="status">
-        <h1>影音模块未启用</h1>
-        <p>请联系管理员检查全站开关及你的影音权限。</p>
-        <Link to="/">返回首页</Link>
+        <h1>{t('common.media.disabledTitle')}</h1>
+        <p>{t('common.media.disabledBody')}</p>
+        <Link to="/">{t('common.action.backHome')}</Link>
       </section>
     );
   return <Outlet />;

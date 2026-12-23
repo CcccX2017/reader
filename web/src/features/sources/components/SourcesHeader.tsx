@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useI18n } from '../../../shared/i18n/index.ts';
 import { Icon } from '../../../ui/toolkit.tsx';
 
 /** The heading every 书源 page uses: back, title, an optional subtitle and actions. */
@@ -15,9 +16,16 @@ export function SourcesHeader({
   actions?: ReactNode;
 }) {
   const location = useLocation();
+  const { t } = useI18n();
   return (
     <header className="sources-header">
-      <Link className="icon-button" to={backTo} state={location.state} aria-label="返回" title="返回">
+      <Link
+        className="icon-button"
+        to={backTo}
+        state={location.state}
+        aria-label={t('common.action.back')}
+        title={t('common.action.back')}
+      >
         <Icon name="chevron-left" />
       </Link>
       <div className="sources-header-text">

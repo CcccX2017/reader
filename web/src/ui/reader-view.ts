@@ -13,6 +13,8 @@ import { anchorRange, readingText, selectedAnchor, type TextAnchor } from './tex
 import { findGlossaryRanges, type GlossaryTermRef } from './glossary-marks.ts';
 import { isNoteReference, noteAt } from './footnote.ts';
 import { chapterSpan, locateSpanPage, pagesPerByte, spanPageCounts, type MeasuredPages } from './chapter-span.ts';
+import { t } from '../shared/i18n/index.ts';
+import { TRANSLATION_MARK } from './bilingual.ts';
 
 export interface ReaderViewOptions {
   onSelection?(anchor: TextAnchor | null, rect: DOMRect | null): void;
@@ -645,7 +647,7 @@ export class ReaderView {
       const section = this.doc.sections[this.sectionIndex];
       if (section)
         void this.renderFixed(section).catch(() => {
-          this.host.flow.textContent = 'PDF 页面渲染失败，请重新打开';
+          this.host.flow.textContent = t('reader.pdf.renderFailed');
         });
     }
   }
@@ -951,6 +953,47 @@ export class ReaderView {
     return parts.join('').trim();
   }
 
+  /** Update the reading surface without replacing nodes that bookmarks and speech still reference. */
+  showTranslations(entries: ReadonlyArray<readonly [HTMLElement, string]>, target?: string): void {
+    const flow = this.host.flow;
+    const obsolete = target ? [] : [...flow.querySelectorAll(TRANSLATION_MARK)];
+    const changed = entries.filter(
+      ([block, text]) => flow.contains(block) && block.querySelector(TRANSLATION_MARK)?.textContent !== text,
+    );
+    if (!changed.length && !obsolete.length) return;
+
+    this.settleDrag();
+    const anchor = this.speechAnchor();
+    const before = anchor && this.chunkRect(anchor);
+    const scroller = this.scroller;
+    const top = scroller.scrollTop;
+    this.measureWithin();
+    obsolete.forEach((element) => element.remove());
+    for (const [block, text] of changed) {
+      block.querySelector(TRANSLATION_MARK)?.remove();
+      const translation = flow.ownerDocument.createElement('span');
+      translation.dataset['readerMark'] = 'translation';
+      translation.lang = target ?? '';
+      translation.dir = 'auto';
+      translation.textContent = text;
+      block.append(translation);
+    }
+    this.pageCache.clear();
+    this.syncPageTrim();
+    const after = anchor && this.chunkRect(anchor);
+    if (before && after && this.settings.mode === 'paged') {
+      this.scrollToColumnAt(scroller.scrollLeft + after.left - scroller.getBoundingClientRect().left);
+    } else if (before && after) {
+      scroller.scrollTop += after.top - before.top;
+      if (top <= SCROLL_PIXEL_TOLERANCE) scroller.scrollTop = 0;
+    } else {
+      this.restoreOffset();
+    }
+    this.syncPageMask();
+    this.repaintMarks();
+    this.emitPosition();
+  }
+
   showTextAnchor(anchor: TextAnchor): boolean {
     if (this.doc.sections[this.sectionIndex]?.id !== anchor.sectionId) return false;
     const range = anchorRange(this.host.flow, anchor);
@@ -991,7 +1034,7 @@ export class ReaderView {
         mark.dataset['readerMark'] = 'glossary';
         mark.dataset['glossaryKey'] = term.key;
         mark.setAttribute('type', 'button');
-        mark.setAttribute('aria-label', `查看词条：${term.label}`);
+        mark.setAttribute('aria-label', t('reader.mark.glossary', { label: term.label }));
         mark.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -1156,7 +1199,7 @@ export class ReaderView {
       mark.dataset['readerMark'] = kind;
       if (id) {
         mark.dataset['noteId'] = id;
-        mark.setAttribute('aria-label', '查看高亮或批注');
+        mark.setAttribute('aria-label', t('reader.mark.note'));
         mark.setAttribute('type', 'button');
         mark.addEventListener('click', (event) => {
           event.preventDefault();

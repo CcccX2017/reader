@@ -3,6 +3,7 @@ import type { PreferenceDocument } from '../api/types.ts';
 import type { PreferencePlace } from '../shared/stores/preference-place.store.ts';
 import { usePreferencePlaceStore } from '../shared/stores/preference-place.store.ts';
 import { silencePreferenceWrites } from './preference-writes.ts';
+import { t } from '../shared/i18n/index.ts';
 
 const PLACE_KEY = 'reader.preferences.place';
 const stampKey = (scope: string) => 'reader.preferences.updatedAt:' + scope;
@@ -98,7 +99,7 @@ export class PreferenceSync {
     } catch (error) {
       this.place = previous;
       usePreferencePlaceStore.getState().replace(previous);
-      this.deps.report?.('无法保存这个选择，请检查设备存储', 'error');
+      this.deps.report?.(t('settings.place.saveFailed'), 'error');
       throw error;
     }
     this.cancel();
@@ -109,13 +110,13 @@ export class PreferenceSync {
         await this.deps.kv.set(stampKey(this.deps.scope()), String(this.updatedAt));
         await this.send().catch(() => undefined);
       }
-      this.deps.report?.('已改为本地存储，之后的修改只留在这台设备', 'success');
+      this.deps.report?.(t('settings.place.switchedLocal'), 'success');
       return;
     }
     if (!this.deps.signedIn()) {
       this.uploadLocal = true;
       this.updatedAt = Date.now();
-      this.deps.report?.('已改为持久化存储，登录后会写入账号', 'success');
+      this.deps.report?.(t('settings.place.switchedAccountSignedOut'), 'success');
       return;
     }
     this.uploadLocal = false;
@@ -126,15 +127,15 @@ export class PreferenceSync {
       // of opening 持久化 here; uploading this device's defaults would wipe it.
       if (remote && remote.place !== 'local' && remote.updatedAt > this.updatedAt) {
         await this.apply(remote);
-        this.deps.report?.('已改为持久化存储，已用账号里保存的设置', 'success');
+        this.deps.report?.(t('settings.place.switchedAccountLoaded'), 'success');
         return;
       }
       this.updatedAt = Date.now();
       await this.deps.kv.set(stampKey(this.deps.scope()), String(this.updatedAt));
       await this.pushNow();
-      this.deps.report?.('已改为持久化存储，当前设置已写入账号', 'success');
+      this.deps.report?.(t('settings.place.switchedAccountSaved'), 'success');
     } catch {
-      this.deps.report?.('已改为持久化存储。账号暂时没写上，连上后会再试', 'error');
+      this.deps.report?.(t('settings.place.switchedAccountPending'), 'error');
     }
   }
 

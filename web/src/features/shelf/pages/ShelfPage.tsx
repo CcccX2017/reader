@@ -29,14 +29,8 @@ import {
   type Picking,
 } from '../../../ui/cover-actions.tsx';
 import { cachedCover, storeCoverObjectUrl } from '../cover-cache.ts';
-import {
-  BookSelectBar,
-  BookSelectHead,
-  READING_LABELS,
-  READING_STATES,
-  useBookCommands,
-  useBookPicking,
-} from '../book-selection.tsx';
+import { BookSelectBar, BookSelectHead, READING_STATES, useBookCommands, useBookPicking } from '../book-selection.tsx';
+import { useI18n, type MessageKey } from '../../../shared/i18n/index.ts';
 
 export function useCover(
   api: ReturnType<typeof useRuntime>['api'],
@@ -89,9 +83,10 @@ export function BookCard({
   picking?: Picking;
 }) {
   const runtime = useRuntime();
+  const { t } = useI18n();
   const src = useCover(runtime.api, book.coverUrl);
   const progress = 'percentage' in book ? book.percentage : runtime.offline?.progressFor(book.id)?.percentage;
-  const actions = useCoverActions(book.title || '未命名', picking ? undefined : menu);
+  const actions = useCoverActions(book.title || t('common.untitled'), picking ? undefined : menu);
   const cardPick = usePickingCard(picking);
   const selected = picking ? cardPick.selected : actions.selected;
   return (
@@ -109,10 +104,12 @@ export function BookCard({
             <img src={src} alt="" draggable={false} />
           ) : (
             <div className="placeholder" style={coverTint(book.title || '')}>
-              {book.title || '无封面'}
+              {book.title || t('shelf.book.noCover')}
             </div>
           )}
-          <span className="format-badge">{book.format === 'chapters' ? '连载' : book.format || '书籍'}</span>
+          <span className="format-badge">
+            {book.format === 'chapters' ? t('shelf.book.serial') : book.format || t('shelf.book.book')}
+          </span>
           {cardPick.mark ?? (selected && <CoverCheck />)}
           {showProgress && progress !== undefined && progress > 0 && (
             <div className="cover-progress">
@@ -120,12 +117,12 @@ export function BookCard({
             </div>
           )}
         </div>
-        <div className="title">{book.title || '未命名'}</div>
-        {showAuthor && <div className="author">{book.author || '未知作者'}</div>}
+        <div className="title">{book.title || t('common.untitled')}</div>
+        {showAuthor && <div className="author">{book.author || t('shelf.book.unknownAuthor')}</div>}
       </Link>
       {'readingState' in book && book.readingState && (
         <span className="book-state" data-state={book.readingState}>
-          {READING_LABELS[book.readingState]}
+          {t(readingLabels[book.readingState])}
         </span>
       )}
       {!picking && actions.menu}
@@ -134,10 +131,16 @@ export function BookCard({
   );
 }
 
+const readingLabels: Record<ReadingState, Extract<MessageKey, `shelf.status.${ReadingState}`>> = {
+  reading: 'shelf.status.reading',
+  want: 'shelf.status.want',
+  finished: 'shelf.status.finished',
+};
 const isReadingState = (value: string | null): value is ReadingState => READING_STATES.includes(value as ReadingState);
 
 export function ShelfPage() {
   const runtime = useRuntime();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const settings = useSettingsStore((state) => state.settings);
   const [params, setParams] = useSearchParams();
@@ -248,18 +251,33 @@ export function ShelfPage() {
   const picking = useBookPicking(cards, `${page}|${sort}|${queryText}|${status ?? ''}|${series ?? ''}|${tag ?? ''}`);
   const commands = useBookCommands(picking.finish);
   const groupOptions = [
-    { value: '', label: '全部书籍' },
-    ...(groups.data?.series ?? []).map((value) => ({ value: 'series:' + value, label: '系列 · ' + value })),
-    ...(groups.data?.tags ?? []).map((value) => ({ value: 'tag:' + value, label: '标签 · ' + value })),
+    { value: '', label: t('shelf.allBooks') },
+    ...(groups.data?.series ?? []).map((value) => ({
+      value: 'series:' + value,
+      label: t('shelf.group.series', { name: value }),
+    })),
+    ...(groups.data?.tags ?? []).map((value) => ({
+      value: 'tag:' + value,
+      label: t('shelf.group.tag', { name: value }),
+    })),
   ];
-  const groupLabel = series ? '系列 · ' + series : tag ? '标签 · ' + tag : '';
+  const groupLabel = series
+    ? t('shelf.group.series', { name: series })
+    : tag
+      ? t('shelf.group.tag', { name: tag })
+      : '';
   const subtitle = queryText
     ? query.data?.total
-      ? `「${queryText}」匹配 ${query.data.total} 本`
-      : `没有匹配「${queryText}」的书`
-    : '收藏好书，随时接着读'; // count and sort live in the toolbar above the grid; saying them twice is noise
-  const densityLabel =
-    settings.shelfDensity === 'compact' ? '紧凑' : settings.shelfDensity === 'comfortable' ? '宽松' : '适中';
+      ? t('shelf.subtitle.matches', { query: queryText, count: query.data.total })
+      : t('shelf.subtitle.noMatch', { query: queryText })
+    : t('shelf.subtitle.default'); // count and sort live in the toolbar above the grid; saying them twice is noise
+  const densityLabel = t(
+    settings.shelfDensity === 'compact'
+      ? 'shelf.density.compact'
+      : settings.shelfDensity === 'comfortable'
+        ? 'shelf.density.comfortable'
+        : 'shelf.density.standard',
+  );
   // On a phone the two ways out to more books sit in the title row: as a row of their
   // own they pushed the first cover a third of the way down the screen (ui.md §3.4).
   const phone = useMediaQuery('(max-width: 700px)');
@@ -267,7 +285,7 @@ export function ShelfPage() {
   const discover = (
     <nav
       className="collection-links shelf-links"
-      aria-label="发现书籍"
+      aria-label={t('shelf.discover')}
       aria-hidden={picking.active || undefined}
       inert={picking.active || undefined}
     >
@@ -278,7 +296,7 @@ export function ShelfPage() {
         tabIndex={picking.active ? -1 : undefined}
       >
         <Icon name="library" size={18} />
-        <span>书库</span>
+        <span>{t('nav.title.library')}</span>
         <Icon name="chevron-right" />
       </Link>
       <Link
@@ -288,7 +306,7 @@ export function ShelfPage() {
         tabIndex={picking.active ? -1 : undefined}
       >
         <Icon name="search" size={18} />
-        <span>书源</span>
+        <span>{t('nav.title.sources')}</span>
         <Icon name="chevron-right" />
       </Link>
     </nav>
@@ -306,12 +324,16 @@ export function ShelfPage() {
             inert={picking.active || undefined}
           >
             <div className="shelf-head-text">
-              <h1 className="shelf-title">{queryText ? '筛选结果' : '书架'}</h1>
+              <h1 className="shelf-title">{queryText ? t('shelf.filterResults') : t('shelf.title')}</h1>
               <p className="shelf-subtitle muted">{subtitle}</p>
             </div>
             <div className="shelf-head-actions">
               {phone && discover}
-              <IconButton icon="tune" label={`书架设置 · ${densityLabel}`} onClick={() => setSettingsOpen(true)} />
+              <IconButton
+                icon="tune"
+                label={t('shelf.settingsLabel', { density: densityLabel })}
+                onClick={() => setSettingsOpen(true)}
+              />
             </div>
           </header>
           {picking.active && (
@@ -330,24 +352,24 @@ export function ShelfPage() {
             <Icon name="search" size={18} className="search-glyph" />
             <input
               type="search"
-              aria-label="筛选书架"
-              placeholder="在书架中筛选书名、作者、系列"
+              aria-label={t('shelf.search.label')}
+              placeholder={t('shelf.search.placeholder')}
               value={search}
               onChange={(event) => setSearch(event.currentTarget.value)}
             />
             {search && (
-              <button type="button" className="search-clear" aria-label="清除搜索" onClick={clearSearch}>
+              <button type="button" className="search-clear" aria-label={t('shelf.search.clear')} onClick={clearSearch}>
                 <Icon name="close" />
               </button>
             )}
           </form>
         </div>
         {/* Title / search / filters stay put; only the book pane scrolls. */}
-        <section className="shelf-section" aria-label={queryText ? '筛选结果' : '全部书籍'}>
+        <section className="shelf-section" aria-label={queryText ? t('shelf.filterResults') : t('shelf.allBooks')}>
           <div className="shelf-filters">
-            <div className="shelf-status" role="group" aria-label="阅读状态">
+            <div className="shelf-status" role="group" aria-label={t('shelf.status.label')}>
               <button type="button" className="chip" aria-pressed={!status} onClick={() => go({ status: null })}>
-                全部
+                {t('common.action.viewAll')}
               </button>
               {READING_STATES.map((state) => (
                 <button
@@ -357,7 +379,7 @@ export function ShelfPage() {
                   aria-pressed={status === state}
                   onClick={() => go({ status: state })}
                 >
-                  {READING_LABELS[state]}
+                  {t(readingLabels[state])}
                 </button>
               ))}
             </div>
@@ -366,7 +388,7 @@ export function ShelfPage() {
                 type="button"
                 className="chip shelf-group-active"
                 aria-pressed="true"
-                aria-label={`${groupLabel}，点按取消分组`}
+                aria-label={t('shelf.group.activeLabel', { group: groupLabel })}
                 onClick={() => go({ series: null, tag: null })}
               >
                 {groupLabel}
@@ -379,16 +401,16 @@ export function ShelfPage() {
                 aria-haspopup="dialog"
                 onClick={() => setGroupsOpen(true)}
               >
-                分组
+                {t('shelf.group.title')}
               </button>
             )}
           </div>
           {!query.isPending && (cards.length > 0 || queryText || filtered) && (
             <div className="shelf-toolbar">
               <span className="shelf-count muted">
-                {queryText ? `找到 ${query.data?.total ?? 0} 本` : `共 ${query.data?.total ?? 0} 本`}
+                {t(queryText ? 'shelf.count.found' : 'shelf.count.total', { count: query.data?.total ?? 0 })}
               </span>
-              <div className="shelf-sort" role="group" aria-label="排序方式">
+              <div className="shelf-sort" role="group" aria-label={t('shelf.sort.label')}>
                 {SHELF_SORTS.map((option) => (
                   <button
                     key={option.value}
@@ -414,15 +436,15 @@ export function ShelfPage() {
           >
             {query.isPending && (
               <>
-                <FloatingNotice message="正在加载书架…" busy />
+                <FloatingNotice message={t('shelf.loading')} busy />
                 <BookGridSkeleton density={settings.shelfDensity} />
               </>
             )}
             {query.error && (
               <Callout
                 tone="error"
-                title="书架加载失败"
-                action={{ label: '重试', onClick: () => void query.refetch() }}
+                title={t('shelf.loadFailed')}
+                action={{ label: t('common.action.retry'), onClick: () => void query.refetch() }}
               >
                 {describeError(query.error)}
               </Callout>
@@ -430,13 +452,11 @@ export function ShelfPage() {
             {query.data && cards.length === 0 && filtered && !queryText && (
               <div className="empty-state collection-empty">
                 <Icon name="book" className="empty-glyph" />
-                <p>{status ? `还没有${READING_LABELS[status]}的书` : '这个分组里没有书'}</p>
-                <p className="muted">
-                  {status === 'want' ? '在书籍的“⋯”菜单里可以标记想读。' : '换一个分类，或查看全部书籍。'}
-                </p>
+                <p>{status ? t('shelf.empty.status', { status: t(readingLabels[status]) }) : t('shelf.empty.group')}</p>
+                <p className="muted">{status === 'want' ? t('shelf.empty.wantHint') : t('shelf.empty.groupHint')}</p>
                 <div className="empty-actions">
                   <button type="button" className="button" onClick={clearFilters}>
-                    查看全部书籍
+                    {t('shelf.empty.viewAll')}
                   </button>
                 </div>
               </div>
@@ -444,26 +464,22 @@ export function ShelfPage() {
             {query.data && cards.length === 0 && !(filtered && !queryText) && (
               <div className="empty-state collection-empty">
                 <Icon name="book" className="empty-glyph" />
-                <p>{queryText ? '没有匹配的书' : '书架还没有书'}</p>
-                <p className="muted">
-                  {queryText
-                    ? '换个关键词，或者检查一下作者名的写法'
-                    : '从书库挑选喜欢的书，或通过书源搜索，加入书架后就能开始阅读。'}
-                </p>
+                <p>{queryText ? t('shelf.empty.noMatch') : t('shelf.empty.title')}</p>
+                <p className="muted">{queryText ? t('shelf.empty.noMatchHint') : t('shelf.empty.hint')}</p>
                 <div className="empty-actions">
                   {queryText ? (
                     <button type="button" className="button" onClick={clearSearch}>
-                      清除搜索
+                      {t('shelf.search.clear')}
                     </button>
                   ) : (
                     <>
                       <Link className="button primary" to="/sources" state={{ returnTo: openedFrom }}>
                         <Icon name="search" size={16} />
-                        去搜书
+                        {t('shelf.empty.findBooks')}
                       </Link>
                       <Link className="button" to={LIBRARY_PATH} state={{ returnTo: openedFrom }}>
                         <Icon name="library" size={16} />
-                        打开书库
+                        {t('shelf.empty.openLibrary')}
                       </Link>
                     </>
                   )}
@@ -520,7 +536,11 @@ export function ShelfPage() {
           dialog={
             {
               kind: 'pick',
-              title: groups.isPending ? '分组 · 正在读取…' : groups.error ? '分组 · 读取失败' : '分组',
+              title: groups.isPending
+                ? t('shelf.group.loading')
+                : groups.error
+                  ? t('shelf.group.failed')
+                  : t('shelf.group.title'),
               options: groupOptions,
               resolve: (_value: string | null) => undefined,
             } satisfies Dialog

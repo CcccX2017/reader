@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ReaderApi } from '../../api/client.ts';
 import { notify } from '../../ui/notifications.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * One manual library sync: scan the mount, then refetch every list that shows
@@ -21,13 +22,15 @@ export async function syncLibraryOnce(api: ReaderApi, queryClient: QueryClient):
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] }),
     ]);
     const parts = [
-      result.added ? `新增 ${result.added} 本` : '',
-      result.updated ? `更新 ${result.updated} 本` : '',
-      result.removed ? `移除 ${result.removed} 本` : '',
+      result.added ? t('library.sync.added', { count: result.added }) : '',
+      result.updated ? t('library.sync.updated', { count: result.updated }) : '',
+      result.removed ? t('library.sync.removed', { count: result.removed }) : '',
     ].filter(Boolean);
-    notify(parts.length ? `书库已同步 · ${parts.join(' · ')}` : '书库已同步 · 无变化', { kind: 'success' });
+    notify(parts.length ? t('library.sync.changed', { changes: parts.join(' · ') }) : t('library.sync.done'), {
+      kind: 'success',
+    });
   } catch (reason) {
-    notify(reason instanceof Error ? reason.message : '书库同步失败，请重试', { kind: 'error' });
+    notify(reason instanceof Error ? reason.message : t('library.sync.failed'), { kind: 'error' });
     throw reason;
   }
 }

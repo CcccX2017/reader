@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRuntime } from '../../../app/providers/runtime-context.tsx';
 import { appName } from '../../../app/page-title.ts';
 import { fetchRelease, pageWebBuild, type Release } from '../../../core/release-events.ts';
+import { useI18n } from '../../../shared/i18n/index.ts';
 import { MediaPageFrame } from '../../media/components/MediaPageFrame.tsx';
 import { Icon } from '../../../ui/icon.tsx';
 import '../styles/mine.css';
@@ -24,9 +25,10 @@ function installedAppVersion(): string | undefined {
   }
 }
 
-/** 关于 (/me/about): the name in use, and the versions of the server and this page. */
+/** About (/me/about): the name in use, and the versions of the server and this page. */
 export function AboutPage() {
   const runtime = useRuntime();
+  const { t } = useI18n();
   const [release, setRelease] = useState<Release | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -45,28 +47,33 @@ export function AboutPage() {
   }, [runtime.api.baseUrl]);
   const app = installedAppVersion();
   return (
-    <MediaPageFrame className="media-secondary-page about-page" title="关于" backTo="/me" backLabel="返回我的">
+    <MediaPageFrame
+      className="media-secondary-page about-page"
+      title={t('nav.title.about')}
+      backTo="/me"
+      backLabel={t('settings.backToMe')}
+    >
       <div className="account-scroll">
         <dl className="about-list">
           <div>
-            <dt>名称</dt>
+            <dt>{t('settings.about.name')}</dt>
             <dd>{appName()}</dd>
           </div>
           <div>
-            <dt>服务端版本</dt>
-            <dd>{release ? release.server : failed ? '暂时读不到' : '正在读取…'}</dd>
+            <dt>{t('settings.about.serverVersion')}</dt>
+            <dd>{release ? release.server : failed ? t('settings.about.unavailable') : t('settings.about.loading')}</dd>
           </div>
           <div>
-            <dt>客户端版本</dt>
+            <dt>{t('settings.about.clientVersion')}</dt>
             <dd>{__READER_CLIENT_VERSION__}</dd>
           </div>
           <div>
-            <dt>网页构建</dt>
-            <dd>{pageWebBuild() ?? '开发构建'}</dd>
+            <dt>{t('settings.about.webBuild')}</dt>
+            <dd>{pageWebBuild() ?? t('settings.about.devBuild')}</dd>
           </div>
           {release?.image && (
             <div>
-              <dt>Docker镜像</dt>
+              <dt>{t('settings.about.dockerImage')}</dt>
               <dd>{release.imageTag ? `${release.imageTag} · ${release.image}` : release.image}</dd>
             </div>
           )}
@@ -80,12 +87,12 @@ export function AboutPage() {
           </div>
           {app && (
             <div>
-              <dt>应用</dt>
+              <dt>{t('settings.about.app')}</dt>
               <dd>{app}</dd>
             </div>
           )}
         </dl>
-        <p className="about-note">GNU Affero General Public License v3.0。</p>
+        <p className="about-note">{t('settings.about.license')}</p>
       </div>
     </MediaPageFrame>
   );

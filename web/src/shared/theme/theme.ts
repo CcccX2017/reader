@@ -13,6 +13,7 @@
  */
 
 import { notePreferenceWrite } from '../../store/preference-writes.ts';
+import { t } from '../i18n/index.ts';
 
 export const channels = ['read', 'video', 'music', 'audio'] as const;
 export type ThemeChannel = (typeof channels)[number];
@@ -75,7 +76,9 @@ function palette(
 export const themes = {
   warm: {
     id: 'warm',
-    name: '暖陶',
+    get name() {
+      return t('common.theme.warm');
+    },
     readingOnly: false,
     light: palette(
       [
@@ -124,7 +127,9 @@ export const themes = {
   },
   blue: {
     id: 'blue',
-    name: '雾蓝',
+    get name() {
+      return t('common.theme.blue');
+    },
     readingOnly: false,
     light: palette(
       [
@@ -173,7 +178,9 @@ export const themes = {
   },
   green: {
     id: 'green',
-    name: '青绿',
+    get name() {
+      return t('common.theme.green');
+    },
     readingOnly: false,
     light: palette(
       [
@@ -222,7 +229,9 @@ export const themes = {
   },
   glass: {
     id: 'glass',
-    name: '液态玻璃',
+    get name() {
+      return t('common.theme.glass');
+    },
     readingOnly: false,
     light: palette(
       [
@@ -271,7 +280,9 @@ export const themes = {
   },
   gray: {
     id: 'gray',
-    name: '黑白灰',
+    get name() {
+      return t('common.theme.gray');
+    },
     readingOnly: true,
     light: palette(
       [
@@ -333,7 +344,8 @@ export type ReadingTheme = 'app' | 'gray';
 
 export const appThemeIds: readonly AppThemeId[] = ['warm', 'blue', 'green', 'glass'];
 export const appThemes = appThemeIds.map((id) => themes[id]);
-export const themeName = (id: ThemeId) => themes[id].name;
+/** A theme's name in the interface language (the `name` getters read the dictionary too). */
+export const themeName = (id: ThemeId): string => themes[id].name;
 
 export interface ThemePreference {
   theme: AppThemeId;
@@ -429,7 +441,7 @@ export function saveThemePreference(scope: string, patch: Partial<ThemePreferenc
   try {
     localStorage.setItem(preferenceKey(scope), JSON.stringify(next));
   } catch {
-    throw new Error('设备无法保存主题，请检查浏览器存储空间或隐私设置。');
+    throw new Error(t('error.theme.saveFailed'));
   }
   notePreferenceWrite();
   // Storage events do not fire in the tab that made the change; tell this tab directly.
@@ -482,11 +494,61 @@ export const themeTokens = ({ theme, mode }: ResolvedTheme): ThemeTokens => them
  * The stylesheet mirrors these in theme-tokens.css (`.reader-screen[data-paper]`).
  */
 export const readerPapers = {
-  white: { id: 'white', name: '白纸', dark: false, bg: '#FFFFFF', ink: '#1A1A1A', muted: '#666666', line: '#E0E0E0' },
-  warm: { id: 'warm', name: '暖黄', dark: false, bg: '#F4ECD8', ink: '#3B3226', muted: '#6B5D47', line: '#E2D5B8' },
-  green: { id: 'green', name: '浅绿', dark: false, bg: '#DDE9D6', ink: '#26331F', muted: '#4C5E43', line: '#C5D6BB' },
-  gray: { id: 'gray', name: '灰调', dark: false, bg: '#E6E6E3', ink: '#2A2A2A', muted: '#575754', line: '#D1D1CD' },
-  night: { id: 'night', name: '夜间', dark: true, bg: '#1D1C1A', ink: '#D8D4CA', muted: '#9D988D', line: '#34322E' },
+  white: {
+    id: 'white',
+    get name() {
+      return t('common.paper.white');
+    },
+    dark: false,
+    bg: '#FFFFFF',
+    ink: '#1A1A1A',
+    muted: '#666666',
+    line: '#E0E0E0',
+  },
+  warm: {
+    id: 'warm',
+    get name() {
+      return t('common.paper.warm');
+    },
+    dark: false,
+    bg: '#F4ECD8',
+    ink: '#3B3226',
+    muted: '#6B5D47',
+    line: '#E2D5B8',
+  },
+  green: {
+    id: 'green',
+    get name() {
+      return t('common.paper.green');
+    },
+    dark: false,
+    bg: '#DDE9D6',
+    ink: '#26331F',
+    muted: '#4C5E43',
+    line: '#C5D6BB',
+  },
+  gray: {
+    id: 'gray',
+    get name() {
+      return t('common.paper.gray');
+    },
+    dark: false,
+    bg: '#E6E6E3',
+    ink: '#2A2A2A',
+    muted: '#575754',
+    line: '#D1D1CD',
+  },
+  night: {
+    id: 'night',
+    get name() {
+      return t('common.paper.night');
+    },
+    dark: true,
+    bg: '#1D1C1A',
+    ink: '#D8D4CA',
+    muted: '#9D988D',
+    line: '#34322E',
+  },
 } as const;
 export type PaperId = keyof typeof readerPapers;
 export type ReaderPaper = 'theme' | PaperId;
@@ -669,6 +731,9 @@ export function loginThemeScope(baseUrl: string): string {
 
 /** The summary shown on 我的 and the settings home: "跟随系统", or "雾蓝 · 深色". */
 export function themeSummary(preference: ThemePreference): string {
-  if (preference.mode === 'system') return '跟随系统';
-  return themeName(preference.theme) + ' · ' + (preference.mode === 'dark' ? '深色' : '浅色');
+  if (preference.mode === 'system') return t('common.theme.system');
+  return t('common.theme.summary', {
+    theme: themeName(preference.theme),
+    mode: t(preference.mode === 'dark' ? 'common.theme.dark' : 'common.theme.light'),
+  });
 }

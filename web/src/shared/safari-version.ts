@@ -1,3 +1,5 @@
+import { t } from './i18n/index.ts';
+
 /** Device-local Safari version. The account page can override the UA on iOS; the
  *  value is `html[data-safari]`, which the version patch matches. */
 
@@ -23,12 +25,12 @@ export function readSafariOverride(): string {
 
 export function writeSafariOverride(version: string): void {
   const next = version.trim();
-  if (next && !VERSION.test(next)) throw new Error('版本号写成 27.2 这样');
+  if (next && !VERSION.test(next)) throw new Error(t('settings.account.safariInvalid'));
   try {
     if (next) localStorage.setItem(STORAGE_KEY, next);
     else localStorage.removeItem(STORAGE_KEY);
   } catch {
-    throw new Error('无法保存这个版本，请检查设备存储');
+    throw new Error(t('settings.account.safariSaveFailed'));
   }
 }
 

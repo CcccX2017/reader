@@ -22,18 +22,28 @@ import { notify } from './notifications.ts';
 import { Select } from './select.tsx';
 import { Sheet } from './sheet.tsx';
 import { Button, Callout } from './toolkit.tsx';
+import { formatApiError, useI18n, type MessageKey } from '../shared/i18n/index.ts';
 
-const FIELDS: Array<{ key: BookMetadataField; label: string; wide?: boolean; hint?: string; numeric?: boolean }> = [
-  { key: 'title', label: '书名' },
-  { key: 'author', label: '作者' },
-  { key: 'series', label: '系列' },
-  { key: 'seriesIndex', label: '系列序号', numeric: true },
-  { key: 'publisher', label: '出版社' },
-  { key: 'pubdate', label: '出版日期' },
-  { key: 'isbn', label: 'ISBN' },
-  { key: 'language', label: '语言', hint: '例如 zh、en' },
-  { key: 'tags', label: '标签', hint: '用逗号分隔' },
-  { key: 'description', label: '简介', wide: true },
+type FieldLabel = Extract<MessageKey, `reader.metadata.field.${string}`>;
+type FieldHint = Extract<MessageKey, `reader.metadata.hint.${string}`>;
+
+const FIELDS: Array<{
+  key: BookMetadataField;
+  label: FieldLabel;
+  wide?: boolean;
+  hint?: FieldHint;
+  numeric?: boolean;
+}> = [
+  { key: 'title', label: 'reader.metadata.field.title' },
+  { key: 'author', label: 'reader.metadata.field.author' },
+  { key: 'series', label: 'reader.metadata.field.series' },
+  { key: 'seriesIndex', label: 'reader.metadata.field.seriesIndex', numeric: true },
+  { key: 'publisher', label: 'reader.metadata.field.publisher' },
+  { key: 'pubdate', label: 'reader.metadata.field.pubdate', hint: 'reader.metadata.hint.pubdate' },
+  { key: 'isbn', label: 'reader.metadata.field.isbn' },
+  { key: 'language', label: 'reader.metadata.field.language', hint: 'reader.metadata.hint.language' },
+  { key: 'tags', label: 'reader.metadata.field.tags', hint: 'reader.metadata.hint.tags' },
+  { key: 'description', label: 'reader.metadata.field.description', wide: true },
 ];
 
 const YEAR_MIN = 1800;
@@ -78,13 +88,14 @@ function PubdateControl({
   disabled: boolean;
   onChange(next: string): void;
 }) {
+  const { t } = useI18n();
   const parsed = parsePubdate(value) ?? { year: '', month: '', day: '' };
   const dayCount = parsed.year && parsed.month ? daysInMonth(Number(parsed.year), Number(parsed.month)) : 0;
   const choose = (next: { year: string; month: string; day: string }) => onChange(formatPubdate(next));
   return (
     <div className="book-metadata-date">
       <Select
-        aria-label="出版年"
+        aria-label={t('reader.metadata.pubdateYear')}
         value={parsed.year}
         disabled={disabled}
         onChange={(event) =>
@@ -95,15 +106,15 @@ function PubdateControl({
           })
         }
       >
-        <option value="">不指定</option>
+        <option value="">{t('reader.metadata.unspecified')}</option>
         {yearOptions(parsed.year).map((year) => (
           <option key={year} value={year}>
-            {year}年
+            {t('reader.metadata.year', { year })}
           </option>
         ))}
       </Select>
       <Select
-        aria-label="出版月"
+        aria-label={t('reader.metadata.pubdateMonth')}
         value={parsed.month}
         disabled={disabled || !parsed.year}
         onChange={(event) =>
@@ -114,24 +125,24 @@ function PubdateControl({
           })
         }
       >
-        <option value="">不指定</option>
+        <option value="">{t('reader.metadata.unspecified')}</option>
         {parsed.year &&
           Array.from({ length: 12 }, (_, index) => pad(index + 1)).map((month) => (
             <option key={month} value={month}>
-              {Number(month)}月
+              {t('reader.metadata.month', { month: Number(month) })}
             </option>
           ))}
       </Select>
       <Select
-        aria-label="出版日"
+        aria-label={t('reader.metadata.pubdateDay')}
         value={parsed.day}
         disabled={disabled || !parsed.month}
         onChange={(event) => choose({ year: parsed.year, month: parsed.month, day: event.currentTarget.value })}
       >
-        <option value="">不指定</option>
+        <option value="">{t('reader.metadata.unspecified')}</option>
         {Array.from({ length: dayCount }, (_, index) => pad(index + 1)).map((day) => (
           <option key={day} value={day}>
-            {Number(day)}日
+            {t('reader.metadata.day', { day: Number(day) })}
           </option>
         ))}
       </Select>
@@ -176,6 +187,7 @@ export function BookMetadataSheet({
   onSaved?(book: Book): void;
 }): JSX.Element {
   const { api } = useRuntime();
+  const { t } = useI18n();
   const [book, setBook] = useState<Book | null>(null);
   const [values, setValues] = useState<Partial<Record<BookMetadataField, string>>>({});
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -211,10 +223,10 @@ export function BookMetadataSheet({
     setBusy(true);
     setError('');
     try {
-      applied(await api.updateBookMetadata(book.id, patch), '书籍信息已保存');
+      applied(await api.updateBookMetadata(book.id, patch), t('reader.metadata.saved'));
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '保存失败，请重试');
+      setError(reason instanceof Error ? formatApiError(reason) : t('reader.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -233,9 +245,9 @@ export function BookMetadataSheet({
       });
       setBook(next);
       onSaved?.(next);
-      notify(`已恢复${label}为文件中的值`, { kind: 'success' });
+      notify(t('reader.metadata.restored', { field: label }), { kind: 'success' });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '恢复失败，请重试');
+      setError(reason instanceof Error ? formatApiError(reason) : t('reader.metadata.restoreFailed'));
     } finally {
       setBusy(false);
     }
@@ -243,14 +255,14 @@ export function BookMetadataSheet({
 
   return (
     <Sheet
-      title="编辑信息"
-      subtitle={book ? `《${book.title}》` : undefined}
+      title={t('reader.metadata.title')}
+      subtitle={book ? t('reader.bookTitleQuoted', { title: book.title }) : undefined}
       busy={busy}
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
-            取消
+            {t('common.action.cancel')}
           </Button>
           <Button
             className="primary"
@@ -258,14 +270,14 @@ export function BookMetadataSheet({
             form="book-metadata-form"
             disabled={!dirty || busy || titleBlank || indexInvalid}
           >
-            {busy ? '正在保存…' : '保存'}
+            {busy ? t('reader.saving') : t('common.action.save')}
           </Button>
         </>
       }
     >
       {!book && !loadError && (
         <p className="muted" role="status">
-          正在读取书籍信息…
+          {t('reader.metadata.loading')}
         </p>
       )}
       {loadError != null && <Callout tone="error">{describeError(loadError)}</Callout>}
@@ -279,11 +291,10 @@ export function BookMetadataSheet({
           }}
         >
           <p className="muted">
-            {book.format === 'chapters'
-              ? '保存为手动值，之后的更新不会覆盖。'
-              : '保存后对所有读者生效，重新扫描不会覆盖。'}
+            {book.format === 'chapters' ? t('reader.metadata.noteChapters') : t('reader.metadata.noteLocal')}
           </p>
-          {FIELDS.map(({ key, label, wide, hint, numeric }) => {
+          {FIELDS.map(({ key, label: labelKey, wide, hint, numeric }) => {
+            const label = t(labelKey);
             const manual = book.manualFields.includes(key);
             const value = values[key] ?? fieldText(book, key);
             const set = (next: string) => setValues((current) => ({ ...current, [key]: next }));
@@ -294,20 +305,20 @@ export function BookMetadataSheet({
                     {label}
                     {manual && (
                       <>
-                        <span className="manager-badge">已手动修改</span>
+                        <span className="manager-badge">{t('reader.metadata.manual')}</span>
                         <button
                           type="button"
                           className="book-metadata-restore"
                           disabled={busy}
                           onClick={() => void restore(key, label)}
                         >
-                          恢复
+                          {t('reader.metadata.restore')}
                         </button>
                       </>
                     )}
                   </span>
                   <PubdateControl value={value} disabled={busy} onChange={set} />
-                  <small>可只选年份，或再选月份和日期</small>
+                  <small>{t('reader.metadata.pubdateHint')}</small>
                 </div>
               );
             return (
@@ -316,7 +327,7 @@ export function BookMetadataSheet({
                   {label}
                   {manual && (
                     <>
-                      <span className="manager-badge">已手动修改</span>
+                      <span className="manager-badge">{t('reader.metadata.manual')}</span>
                       <button
                         type="button"
                         className="book-metadata-restore"
@@ -326,7 +337,7 @@ export function BookMetadataSheet({
                           void restore(key, label);
                         }}
                       >
-                        恢复
+                        {t('reader.metadata.restore')}
                       </button>
                     </>
                   )}
@@ -353,11 +364,11 @@ export function BookMetadataSheet({
                   />
                 )}
                 {key === 'title' && titleBlank ? (
-                  <small role="alert">书名不能为空</small>
+                  <small role="alert">{t('reader.metadata.titleRequired')}</small>
                 ) : key === 'seriesIndex' && indexInvalid ? (
-                  <small role="alert">请输入数字，例如 1 或 2.5</small>
+                  <small role="alert">{t('reader.metadata.numberRequired')}</small>
                 ) : (
-                  hint && <small>{hint}</small>
+                  hint && <small>{t(hint)}</small>
                 )}
               </label>
             );

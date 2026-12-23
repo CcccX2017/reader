@@ -1,4 +1,5 @@
 import '../styles/pwa.css';
+import { subscribeLocale, t } from '../shared/i18n/index.ts';
 
 let registration: ServiceWorkerRegistration | undefined;
 let promptUpdate: (() => void) | undefined;
@@ -8,7 +9,7 @@ function createProgress(): HTMLDivElement {
   progress.className = 'pwa-update-progress';
   progress.hidden = true;
   progress.setAttribute('role', 'progressbar');
-  progress.setAttribute('aria-label', '更新进度');
+  progress.setAttribute('aria-label', t('common.update.progress'));
   progress.append(document.createElement('span'));
   return progress;
 }
@@ -132,20 +133,39 @@ export function offerReload(): void {
   if (document.querySelector('.pwa-update')) return;
   const banner = document.createElement('aside');
   banner.className = 'pwa-update';
-  banner.setAttribute('aria-label', '应用更新');
+  banner.setAttribute('aria-label', t('common.update.label'));
   const message = document.createElement('span');
   message.setAttribute('role', 'status');
-  message.textContent = '新版本已准备好';
   const button = document.createElement('button');
   button.className = 'button primary';
   button.type = 'button';
-  button.textContent = '立即更新';
   const progress = createProgress();
+  let phase: 'ready' | 'saving' | 'downloading' | 'switching' | 'failed' = 'ready';
+  const paint = () => {
+    banner.setAttribute('aria-label', t('common.update.label'));
+    progress.setAttribute('aria-label', t('common.update.progress'));
+    if (phase === 'failed') {
+      button.textContent = t('common.update.retry');
+      message.textContent = t('common.update.failed');
+      return;
+    }
+    button.textContent = t('common.update.now');
+    message.textContent =
+      phase === 'saving'
+        ? t('common.update.saving')
+        : phase === 'downloading'
+          ? t('common.update.downloading')
+          : phase === 'switching'
+            ? t('common.update.switching')
+            : t('common.update.ready');
+  };
+  paint();
+  const stopLocale = subscribeLocale(paint);
   const giveUp = () => {
     progress.hidden = true;
     button.disabled = false;
-    button.textContent = '重试更新';
-    message.textContent = '更新未完成，请重试';
+    phase = 'failed';
+    paint();
   };
   const activate = (waiting: ServiceWorker) =>
     new Promise<void>((resolve, reject) => {
@@ -163,7 +183,8 @@ export function offerReload(): void {
   button.addEventListener('click', () => {
     if (button.disabled) return;
     button.disabled = true;
-    message.textContent = '正在保存阅读进度…';
+    phase = 'saving';
+    paint();
     void (async () => {
       try {
         await window.__readerFlush?.();
@@ -172,7 +193,9 @@ export function offerReload(): void {
         // A waiting worker is the new shell. Reloading first is served by the
         // active worker, and the build id stays on the previous version.
         if (!waiting && reg && (reg.active || navigator.serviceWorker?.controller)) {
-          showProgress(progress, message, '正在下载新版本…');
+          phase = 'downloading';
+          paint();
+          showProgress(progress, message, t('common.update.downloading'));
           await reg.update().catch(() => undefined);
           if (!(await waitForWaiting(reg, 15_000))) {
             giveUp();
@@ -181,9 +204,12 @@ export function offerReload(): void {
           waiting = installedWorker(reg);
         }
         if (waiting && navigator.serviceWorker) {
-          showProgress(progress, message, '正在切换到新版本…');
+          phase = 'switching';
+          paint();
+          showProgress(progress, message, t('common.update.switching'));
           await activate(waiting);
         }
+        stopLocale();
         location.reload();
       } catch {
         giveUp();
@@ -218,7 +244,7 @@ export function registerPwa(): void {
       })
       .catch((error: unknown) => {
         // PWA availability must not prevent ordinary online reading.
-        console.warn('离线应用缓存注册失败', error);
+        console.warn(t('common.update.registerFailed'), error);
       });
   };
   if (document.readyState === 'complete') register();
@@ -235,14 +261,12 @@ export function watchPwaUpdates(
 ): () => void {
   const banner = document.createElement('aside');
   banner.className = 'pwa-update';
-  banner.setAttribute('aria-label', '应用更新');
+  banner.setAttribute('aria-label', t('common.update.label'));
   const message = document.createElement('span');
   message.setAttribute('role', 'status');
-  message.textContent = '新版本已准备好';
   const button = document.createElement('button');
   button.className = 'button primary';
   button.type = 'button';
-  button.textContent = '立即更新';
   const progress = createProgress();
   banner.append(message, button, progress);
   let updating = false;
@@ -250,6 +274,31 @@ export function watchPwaUpdates(
   let reloaded = false;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let installing: ServiceWorker | null = null;
+  let phase: 'ready' | 'activated' | 'saving' | 'updating' | 'downloading' | 'switching' | 'failed' = 'ready';
+  const paint = () => {
+    banner.setAttribute('aria-label', t('common.update.label'));
+    progress.setAttribute('aria-label', t('common.update.progress'));
+    if (phase === 'failed') {
+      button.textContent = t('common.update.retry');
+      message.textContent = t('common.update.failed');
+      return;
+    }
+    button.textContent = t('common.update.now');
+    message.textContent =
+      phase === 'activated'
+        ? t('common.update.activated')
+        : phase === 'saving'
+          ? t('common.update.saving')
+          : phase === 'updating'
+            ? t('common.update.updating')
+            : phase === 'downloading'
+              ? t('common.update.downloading')
+              : phase === 'switching'
+                ? t('common.update.switching')
+                : t('common.update.ready');
+  };
+  paint();
+  const stopLocale = subscribeLocale(paint);
   // Kept for the click: `registration.waiting` can clear after the reader asks
   // to save, and reloading then would open the old shell again.
   let ready: ServiceWorker | null = null;
@@ -280,43 +329,54 @@ export function watchPwaUpdates(
     updating = false;
     progress.hidden = true;
     button.disabled = false;
-    button.textContent = '重试更新';
-    message.textContent = '更新未完成，请重试';
+    phase = 'failed';
+    paint();
   };
   const onControllerChange = () => {
     // First installation only claims the page; it is not an update.
     changed = true;
     if (updating) finish();
-    else if (banner.isConnected) message.textContent = '新版本已启用，刷新后使用';
+    else if (banner.isConnected) {
+      phase = 'activated';
+      paint();
+    }
   };
   button.addEventListener('click', () => {
     if (updating) return;
     button.disabled = true;
-    message.textContent = '正在保存阅读进度…';
+    phase = 'saving';
+    paint();
     void (async () => {
       try {
         await save();
         updating = true;
+        phase = 'updating';
+        paint();
         if (changed) {
           finish();
           return;
         }
-        let worker = registration.waiting ?? ready ?? installedWorker(registration);
+        let worker: ServiceWorker | null = registration.waiting ?? ready ?? installedWorker(registration);
         if (!worker) {
-          showProgress(progress, message, '正在下载新版本…');
+          phase = 'downloading';
+          paint();
+          showProgress(progress, message, t('common.update.downloading'));
           void registration.update().catch(() => undefined);
           if (!(await waitForWaiting(registration, 15_000))) {
             failed();
             return;
           }
-          worker = installedWorker(registration);
-          ready = worker;
+          const installed = installedWorker(registration);
+          worker = installed;
+          ready = installed;
         }
         if (!worker) {
           failed();
           return;
         }
-        showProgress(progress, message, '正在切换到新版本…');
+        phase = 'switching';
+        paint();
+        showProgress(progress, message, t('common.update.switching'));
         timeout = setTimeout(failed, 15_000);
         worker.postMessage({ type: 'SKIP_WAITING' });
       } catch {
@@ -357,6 +417,7 @@ export function watchPwaUpdates(
   check();
   return () => {
     if (promptUpdate === reveal) promptUpdate = undefined;
+    stopLocale();
     clearTimeout(timeout);
     clearInterval(interval);
     banner.remove();

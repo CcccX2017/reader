@@ -5,6 +5,7 @@ import { useRuntime } from '../../app/providers/runtime-context.tsx';
 import type { MenuItems } from '../../ui/action-menu.tsx';
 import { Button } from '../../ui/toolkit.tsx';
 import { Sheet } from '../../ui/sheet.tsx';
+import { t } from '../../shared/i18n/index.ts';
 
 export interface EditableBook {
   id: string;
@@ -75,7 +76,7 @@ export function useBookMetadata(onError: (message: string) => void, onChanged?: 
     if (!target || busy) return;
     const nextTitle = title.trim();
     if (!nextTitle) {
-      onError('书名不能为空');
+      onError(t('reader.metadata.titleRequired'));
       return;
     }
     const nextAuthor = author.trim();
@@ -96,7 +97,7 @@ export function useBookMetadata(onError: (message: string) => void, onChanged?: 
       onChanged?.(book);
       setTarget(null);
     } catch (error) {
-      onError(error instanceof Error ? error.message : '保存失败，请稍后重试。');
+      onError(error instanceof Error ? error.message : t('common.saveFailedRetry'));
     } finally {
       setBusy(false);
     }
@@ -126,37 +127,39 @@ export function useBookMetadata(onError: (message: string) => void, onChanged?: 
       setAuthor(book.author);
       setDescription(book.description);
     } catch (error) {
-      onError(error instanceof Error ? error.message : '恢复失败，请稍后重试。');
+      onError(error instanceof Error ? error.message : t('common.restoreFailedRetry'));
     } finally {
       setBusy(false);
     }
   };
 
-  const menu = (book: EditableBook): MenuItems => [{ label: '编辑信息', disabled: busy, onSelect: () => open(book) }];
+  const menu = (book: EditableBook): MenuItems => [
+    { label: t('reader.metadata.title'), disabled: busy, onSelect: () => open(book) },
+  ];
 
   const ui: JSX.Element | null = target ? (
     <Sheet
-      title="编辑信息"
+      title={t('reader.metadata.title')}
       busy={busy}
       onClose={close}
-      initialFocus='[aria-label="作者"]'
+      initialFocus={`[aria-label="${t('reader.metadata.field.author')}"]`}
       footer={
         <>
           <Button disabled={busy} onClick={close}>
-            取消
+            {t('common.action.cancel')}
           </Button>
           <Button className="primary" disabled={busy} onClick={() => void save()}>
-            {busy ? '正在保存…' : '保存'}
+            {busy ? t('sources.saving') : t('common.action.save')}
           </Button>
         </>
       }
     >
       <form className="sheet-form" onSubmit={onSubmit}>
-        <p className="sheet-text">修改书名、作者或简介后作为人工修正保存，重新扫描不会覆盖。</p>
+        <p className="sheet-text">{t('shelf.metadata.note')}</p>
         <label className="sheet-field">
-          书名
+          {t('reader.metadata.field.title')}
           <input
-            aria-label="书名"
+            aria-label={t('reader.metadata.field.title')}
             value={title}
             required
             disabled={busy}
@@ -166,40 +169,40 @@ export function useBookMetadata(onError: (message: string) => void, onChanged?: 
         </label>
         {target.manualFields?.includes('title') && (
           <Button type="button" disabled={busy} onClick={() => void clearField('title')}>
-            恢复原书名
+            {t('shelf.metadata.restoreTitle')}
           </Button>
         )}
         <label className="sheet-field">
-          作者
+          {t('reader.metadata.field.author')}
           <input
-            aria-label="作者"
+            aria-label={t('reader.metadata.field.author')}
             value={author}
             disabled={busy}
             maxLength={500}
-            placeholder="未知作者时可在此补全"
+            placeholder={t('shelf.metadata.authorPlaceholder')}
             onInput={(event) => setAuthor(event.currentTarget.value)}
           />
         </label>
         {target.manualFields?.includes('author') && (
           <Button type="button" disabled={busy} onClick={() => void clearField('author')}>
-            恢复原作者
+            {t('shelf.metadata.restoreAuthor')}
           </Button>
         )}
         <label className="sheet-field">
-          简介
+          {t('reader.metadata.field.description')}
           <textarea
-            aria-label="简介"
+            aria-label={t('reader.metadata.field.description')}
             value={description}
             disabled={busy}
             maxLength={8000}
             rows={6}
-            placeholder="没有简介时可在此补上"
+            placeholder={t('shelf.metadata.descriptionPlaceholder')}
             onInput={(event) => setDescription(event.currentTarget.value)}
           />
         </label>
         {target.manualFields?.includes('description') && (
           <Button type="button" disabled={busy} onClick={() => void clearField('description')}>
-            恢复原简介
+            {t('shelf.metadata.restoreDescription')}
           </Button>
         )}
       </form>

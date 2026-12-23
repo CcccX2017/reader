@@ -18,6 +18,7 @@ import { pageWebBuild, subscribeReleases } from './core/release-events.ts';
 import { dismissAppStartup } from './app/startup.ts';
 import { applySafariVersion } from './shared/safari-version.ts';
 import { paintStoredTheme } from './shared/theme/theme.ts';
+import { initI18n, t } from './shared/i18n/index.ts';
 
 // The head script paints the saved theme before the first frame. Repeat it here so
 // a reload still corrects the top bar when that script did not run.
@@ -56,6 +57,8 @@ declare global {
   }
 }
 async function start(): Promise<void> {
+  // Before the first render, so an English interface never paints a Chinese frame first.
+  await initI18n();
   const runtime = await createAppRuntime(import.meta.env.VITE_SERVER_URL ?? inferDefaultUrl());
   window.readerApp = runtime;
   window.__readerFlush = () => runtime.flush();
@@ -83,6 +86,6 @@ async function start(): Promise<void> {
 }
 
 void start().catch((err: unknown) => {
-  root.textContent = `客户端启动失败：${err instanceof Error ? err.message : String(err)}`;
+  root.textContent = t('error.startup', { message: err instanceof Error ? err.message : String(err) });
   dismissAppStartup();
 });

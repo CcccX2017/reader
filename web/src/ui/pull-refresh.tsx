@@ -1,5 +1,6 @@
 import { Icon } from './icon.tsx';
 import type { PullToRefreshState } from '../shared/ui/use-pull-to-refresh.ts';
+import { t } from '../shared/i18n/index.ts';
 import '../styles/pull-refresh.css';
 
 /** Hint that sits at the top of a pull-to-refresh scroller. */
@@ -7,9 +8,9 @@ export function PullRefreshIndicator({
   distance,
   refreshing,
   armed,
-  idle = '下拉同步书库',
-  release = '松开同步书库',
-  busy = '正在同步书库…',
+  idle = t('common.pull.idleLibrary'),
+  release = t('common.pull.releaseLibrary'),
+  busy = t('common.pull.busyLibrary'),
 }: PullToRefreshState & {
   /** Shown before the finger passes the threshold. */
   idle?: string;
